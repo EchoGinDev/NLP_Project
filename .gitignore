@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Generated index files (dibangun otomatis lewat build_index.py atau app.py)
+index/*.json
+
+# Materi kuliah & panduan dosen (tidak diunggah ke GitHub)
+reference/
+TugasPemrogramanAkhirNLPTA26.pdf
+
+# Arsip pengumpulan eclass
+*.zip
+*.rar
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

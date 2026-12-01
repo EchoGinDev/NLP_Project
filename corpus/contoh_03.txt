@@ -1,0 +1,3 @@
+Prediksi kueri membantu pengguna mesin pencari menemukan informasi lebih cepat dan akurat.
+Model bahasa berbasis n-gram menghitung probabilitas kemunculan kata berikutnya berdasarkan satu kata sebelumnya pada model bigram atau dua kata sebelumnya pada model trigram.
+Semakin besar ukuran korpus dokumen yang digunakan, semakin akurat pula prediksi kueri yang dihasilkan oleh sistem mesin pencari.
