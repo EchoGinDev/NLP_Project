@@ -1,6 +1,6 @@
 ====================================================================
 TUGAS PEMROGRAMAN AKHIR NLP (IT6073)
-Tugas B: Prediksi Kueri untuk Mesin Pencari (dengan Web UI & Integrasi Pencarian)
+Tugas B: Prediksi Kueri untuk Mesin Pencari (Aplikasi Desktop Tkinter)
 ====================================================================
 
 ANGGOTA KELOMPOK:
@@ -12,7 +12,7 @@ ANGGOTA KELOMPOK:
 --------------------------------------------------------------------
 1. REFERENSI MODUL KULIAH YANG DIGUNAKAN
 --------------------------------------------------------------------
-- NLP26_week02_text_preprocessing.pdf  : Praproses teks (case folding, hapus tanda baca, tokenisasi)
+- NLP26_week02_text_preprocessing.pdf  : Praproses teks (lowercase, hapus tanda baca, tokenisasi)
 - NLPTA26_week03.pdf                   : Bag of Words (BoW) dan Word N-gram (1-gram, 2-gram, 3-gram)
 - NLP26_week05_LM.pdf                  : Language Model (MLE, Laplacian/Add-One, Add-k/Lidstone Smoothing)
 - NLPTA26_week06.pdf                   : Indexing (Inverted Index), VSM, TF-IDF, dan Cosine Similarity
@@ -29,21 +29,18 @@ ANGGOTA KELOMPOK:
                              * ngram_index.json  -> unigram, bigram, trigram per dokumen & korpus
                              * search_index.json -> inverted index, DF, & data TF-IDF mesin pencari
 - tugas2_mesin_pencari/    : Folder opsional untuk menaruh kode Tugas Pemrograman II.
-- preprocess.py            : Praproses teks (LM: lowercase, hapus tanda baca, tokenisasi per kalimat;
-                             Search: + stopword Indonesia & stemming Sastrawi jika terpasang).
+- main.py                  : MAIN FILE — aplikasi desktop sederhana (Tkinter) untuk
+                             Prediksi Kueri + Mesin Pencari + tombol Bangun Ulang Indeks.
+- preprocess.py            : Praproses teks (LM & Mesin Pencari).
 - ngram_indexer.py         : Komputasi unigram, bigram, trigram + count korpus & simpan indeks.
-- language_model.py        : Rumus Language Model (MLE, Laplace, Add-k/Lidstone + Backoff) & prediksi top-k.
+- language_model.py        : Rumus Language Model (MLE, Laplace, Add-k/Lidstone + Backoff).
 - search_engine.py         : Mesin pencari tataran leksikal (Inverted Index + TF-IDF + Cosine Similarity).
-- build_index.py           : Skrip untuk membangun/memperbarui indeks dari folder corpus/.
-- ui_template.py           : Antarmuka Web (HTML/CSS/JS dalam format .py).
-- app.py                   : Server Web Flask (Prediksi Kueri real-time + pemilih Smoothing + Mesin Pencari).
-- cli.py                   : Versi antarmuka terminal (CLI).
-- requirements.txt         : Daftar pustaka Python (nltk, flask, scikit-learn, numpy).
+- requirements.txt         : Daftar pustaka Python (nltk, scikit-learn, numpy).
 
 --------------------------------------------------------------------
 3. PERSYARATAN & INSTALASI
 --------------------------------------------------------------------
-Pastikan Python 3.10+ terpasang, lalu pasang dependensi:
+Pastikan Python 3.10+ terpasang (Tkinter sudah termasuk bawaan Python), lalu pasang dependensi:
 
     pip install -r requirements.txt
 
@@ -56,21 +53,13 @@ Pastikan Python 3.10+ terpasang, lalu pasang dependensi:
 --------------------------------------------------------------------
 Langkah 1 — Masukkan dokumen korpus (.txt) ke dalam folder `corpus/`.
 
-Langkah 2 — Bangun indeks N-gram dan indeks Mesin Pencari:
+Langkah 2 — Jalankan aplikasi desktop:
 
-    python build_index.py
+    python main.py
 
-Langkah 3 — Jalankan aplikasi Web UI (Flask):
-
-    python app.py
-
-Lalu buka browser dan akses:
-
-    http://127.0.0.1:5000
-
-Alternatif mode terminal (CLI):
-
-    python cli.py
+(Indeks akan dibangun otomatis jika belum ada, atau klik tombol
+ "Bangun Ulang Indeks" di dalam aplikasi setelah menambah dokumen.
+ Bisa juga lewat terminal: `python main.py --rebuild`)
 
 --------------------------------------------------------------------
 5. RINGKASAN METODE LANGUAGE MODEL & MESIN PENCARI

@@ -11,7 +11,7 @@ build/
 venv/
 env/
 
-# Generated index files (dibangun otomatis lewat build_index.py atau app.py)
+# Generated index files (dibangun otomatis lewat main.py)
 index/*.json
 
 # Materi kuliah & panduan dosen (tidak diunggah ke GitHub)
