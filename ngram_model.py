@@ -1,0 +1,118 @@
+"""Praproses teks, pengindeksan N-gram (unigram, bigram, trigram),
+dan prediksi kueri menggunakan Language Model (Add-k Smoothing).
+"""
+
+import json
+import os
+import string
+from nltk import FreqDist
+from nltk.tokenize import RegexpTokenizer
+from nltk.util import ngrams
+
+CORPUS_DIR = "corpus"
+INDEX_FILE = os.path.join("index", "ngram_index.json")
+
+tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
+
+
+def preprocess(text):
+    """Praproses seperlunya: lowercase, hapus tanda baca, dan tokenisasi."""
+    text = text.lower()
+    text = text.translate(str.maketrans("", "", string.punctuation))
+    return tokenizer.tokenize(text)
+
+
+def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
+    """Menghitung unigram, bigram, trigram per dokumen & total korpus, lalu simpan ke JSON."""
+    total_uni = FreqDist()
+    total_bi = FreqDist()
+    total_tri = FreqDist()
+    per_dokumen = {}
+
+    for nama_file in sorted(os.listdir(corpus_dir)):
+        if not nama_file.endswith(".txt"):
+            continue
+
+        path = os.path.join(corpus_dir, nama_file)
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            tokens = preprocess(f.read())
+
+        uni = FreqDist(tokens)
+        bi = FreqDist(" ".join(g) for g in ngrams(tokens, 2))
+        tri = FreqDist(" ".join(g) for g in ngrams(tokens, 3))
+
+        total_uni.update(uni)
+        total_bi.update(bi)
+        total_tri.update(tri)
+
+        per_dokumen[nama_file] = {
+            "unigram": dict(uni),
+            "bigram": dict(bi),
+            "trigram": dict(tri),
+        }
+
+    index_data = {
+        "jumlah_dokumen": len(per_dokumen),
+        "vocab_size": len(total_uni),
+        "unigram": dict(total_uni),
+        "bigram": dict(total_bi),
+        "trigram": dict(total_tri),
+        "dokumen": per_dokumen,
+    }
+
+    os.makedirs(os.path.dirname(index_file), exist_ok=True)
+    with open(index_file, "w", encoding="utf-8") as f:
+        json.dump(index_data, f, ensure_ascii=False, indent=2)
+
+    return index_data
+
+
+def load_index(index_file=INDEX_FILE):
+    """Memuat indeks dari file JSON (atau membangun otomatis jika belum ada)."""
+    if not os.path.exists(index_file):
+        return build_index(CORPUS_DIR, index_file)
+    with open(index_file, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def predict_next_word(query, index_data, top_k=5, k=0.01):
+    """Memprediksi kata berikutnya setelah 1 atau 2 kata kueri dengan Add-k Smoothing."""
+    tokens = preprocess(query)
+    if not tokens:
+        return []
+
+    uni = index_data["unigram"]
+    bi = index_data["bigram"]
+    tri = index_data["trigram"]
+    vocab_size = index_data["vocab_size"]
+    base_query = " ".join(tokens)
+
+    kandidat = []
+
+    # Jika kueri >= 2 kata, cari terlebih dahulu di Trigram: P(w3 | w1, w2)
+    if len(tokens) >= 2:
+        konteks = f"{tokens[-2]} {tokens[-1]}"
+        count_konteks = bi.get(konteks, 0)
+        if count_konteks > 0:
+            prefix = konteks + " "
+            for phrase, count in tri.items():
+                if phrase.startswith(prefix):
+                    next_word = phrase.split(" ")[-1]
+                    prob = (count + k) / (count_konteks + k * vocab_size)
+                    kandidat.append((f"{base_query} {next_word}", prob, "trigram"))
+
+    # Jika kueri 1 kata atau trigram tidak ditemukan, gunakan Bigram: P(w2 | w1)
+    if not kandidat:
+        konteks = tokens[-1]
+        count_konteks = uni.get(konteks, 0)
+        if count_konteks > 0:
+            prefix = konteks + " "
+            for phrase, count in bi.items():
+                if phrase.startswith(prefix):
+                    next_word = phrase.split(" ")[-1]
+                    prob = (count + k) / (count_konteks + k * vocab_size)
+                    kandidat.append((f"{base_query} {next_word}", prob, "bigram"))
+
+    # Sortir berdasarkan probabilitas tertinggi
+    kandidat.sort(key=lambda x: x[1], reverse=True)
+    return kandidat[:top_k]
