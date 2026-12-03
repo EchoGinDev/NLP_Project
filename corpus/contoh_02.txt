@@ -1,3 +1,0 @@
-Mesin pencari bekerja dengan cara mengindeks dokumen teks dalam sebuah korpus agar mudah ditemukan kembali.
-Tahap praproses dokumen pada mesin pencari meliputi pengubahan huruf menjadi huruf kecil, penghilangan tanda baca, dan tokenisasi kata.
-Setelah tokenisasi kata selesai, sistem dapat menghitung frekuensi unigram, bigram, dan trigram dari setiap dokumen di dalam korpus.

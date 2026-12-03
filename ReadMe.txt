@@ -11,13 +11,13 @@ ANGGOTA KELOMPOK:
 --------------------------------------------------------------------
 1. STRUKTUR BERKAS
 --------------------------------------------------------------------
-- corpus/          : Folder dokumen korpus (.txt) — minimal 15 dokumen per anggota.
+- corpus/          : Folder dokumen korpus (.pdf / .txt) — minimal 15 dokumen per anggota.
 - index/           : Tempat penyimpanan ngram_index.json (dibuat otomatis).
 - main.py          : MAIN FILE — antarmuka desktop Tkinter.
 - ngram_model.py   : Praproses teks, hitung unigram/bigram/trigram, simpan indeks,
                      dan prediksi kueri (Language Model Add-k Smoothing).
 - search_engine.py : Mesin pencari leksikal (TF-IDF + Cosine Similarity).
-- requirements.txt : Daftar pustaka Python (nltk, scikit-learn).
+- requirements.txt : Daftar pustaka Python (nltk, scikit-learn, pypdf).
 
 --------------------------------------------------------------------
 2. CARA MENJALANKAN

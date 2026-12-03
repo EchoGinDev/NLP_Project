@@ -3,16 +3,29 @@ dan prediksi kueri menggunakan Language Model (Add-k Smoothing).
 """
 
 import json
+import logging
 import os
 import string
 from nltk import FreqDist
 from nltk.tokenize import RegexpTokenizer
 from nltk.util import ngrams
+from pypdf import PdfReader
+
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 CORPUS_DIR = "corpus"
 INDEX_FILE = os.path.join("index", "ngram_index.json")
 
 tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
+
+
+def read_file_text(path):
+    """Membaca isi dokumen .txt atau .pdf menjadi string."""
+    if path.lower().endswith(".pdf"):
+        reader = PdfReader(path)
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
 
 
 def preprocess(text):
@@ -30,12 +43,11 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
     per_dokumen = {}
 
     for nama_file in sorted(os.listdir(corpus_dir)):
-        if not nama_file.endswith(".txt"):
+        if not nama_file.lower().endswith((".txt", ".pdf")):
             continue
 
         path = os.path.join(corpus_dir, nama_file)
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
-            tokens = preprocess(f.read())
+        tokens = preprocess(read_file_text(path))
 
         uni = FreqDist(tokens)
         bi = FreqDist(" ".join(g) for g in ngrams(tokens, 2))

@@ -6,18 +6,17 @@ import os
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from ngram_model import CORPUS_DIR, preprocess
+from ngram_model import CORPUS_DIR, preprocess, read_file_text
 
 
 def load_corpus(corpus_dir=CORPUS_DIR):
-    """Membaca seluruh dokumen .txt dari folder korpus."""
+    """Membaca seluruh dokumen .txt dan .pdf dari folder korpus."""
     dokumen = []
     for nama_file in sorted(os.listdir(corpus_dir)):
-        if not nama_file.endswith(".txt"):
+        if not nama_file.lower().endswith((".txt", ".pdf")):
             continue
         path = os.path.join(corpus_dir, nama_file)
-        with open(path, "r", encoding="utf-8", errors="ignore") as f:
-            isi = f.read().strip()
+        isi = read_file_text(path).strip()
         dokumen.append(
             {
                 "nama": nama_file,

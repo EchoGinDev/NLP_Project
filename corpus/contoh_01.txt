@@ -1,3 +1,0 @@
-Pengolahan bahasa alami adalah cabang ilmu komputer dan kecerdasan buatan yang berfokus pada interaksi antara komputer dan bahasa manusia.
-Dalam pengolahan bahasa alami, model bahasa digunakan untuk memprediksi kata berikutnya dalam sebuah kalimat atau kueri pencarian.
-Mesin pencari modern memanfaatkan model bahasa untuk memberikan saran kueri otomatis kepada pengguna saat mengetik kata kunci.
