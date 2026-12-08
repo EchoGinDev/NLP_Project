@@ -6,9 +6,9 @@ Aplikasi desktop sederhana berbasis **Python (Tkinter)** untuk **Prediksi Kueri 
 
 | No | Nama | NIM |
 |----|------|-----|
-| 1  | [Nama Anggota 1] | [NIM Anggota 1] |
-| 2  | [Nama Anggota 2] | [NIM Anggota 2] |
-| 3  | [Nama Anggota 3] | [NIM Anggota 3] |
+| 1  | Andriano Kurniawan Ladjeba | 71230992 |
+| 2  | Richard Vanuella | 71241159 |
+| 3  | Anselmus Chriesto Damar Hoedyono | 71241160 |
 
 ## Struktur Proyek
 
