@@ -14,6 +14,7 @@ dokumen_korpus = load_corpus()
 prediksi_terakhir = []
 
 
+# Buat update tulisan info jumlah dokumen, unigram, bigram, sama trigram di bagian atas
 def update_info():
     info_label.config(
         text=(
@@ -25,6 +26,7 @@ def update_info():
     )
 
 
+# Jalan otomatis tiap kali ngetik di kotak kueri, buat munculin saran kata selanjutnya
 def update_prediksi(_event=None):
     global prediksi_terakhir
     kueri = entry_kueri.get().strip()
@@ -35,6 +37,7 @@ def update_prediksi(_event=None):
         list_prediksi.insert(tk.END, f"{saran}   (P={prob:.4f}, {model})")
 
 
+# Kalau salah satu saran diklik, langsung masukin ke kotak kueri terus cari dokumennya
 def pilih_prediksi(_event=None):
     pilihan = list_prediksi.curselection()
     if not pilihan:
@@ -46,6 +49,7 @@ def pilih_prediksi(_event=None):
     cari_dokumen()
 
 
+# Buat ngejalanin pencarian dokumen berdasarkan kueri yg diketik, lalu tampilin hasilnya di kotak bawah
 def cari_dokumen(_event=None):
     kueri = entry_kueri.get().strip()
     hasil_box.config(state=tk.NORMAL)
@@ -67,6 +71,7 @@ def cari_dokumen(_event=None):
     hasil_box.config(state=tk.DISABLED)
 
 
+# Buat bikin ulang index sama muat ulang korpus kalau baru nambahin file di folder corpus
 def refresh_indeks():
     global index_data, dokumen_korpus
     index_data = build_index()

@@ -19,40 +19,45 @@ INDEX_FILE = os.path.join("index", "ngram_index.json")
 tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
 
 
+# Buat baca isi file yg ada di folder corpus, bisa file .pdf atau .txt
 def read_file_text(path):
-    """Membaca isi dokumen .txt atau .pdf menjadi string."""
+    # Kalau filenya pdf, ambil teks dari semua halaman lalu gabungin
     if path.lower().endswith(".pdf"):
         reader = PdfReader(path)
         return "\n".join(page.extract_text() or "" for page in reader.pages)
+    # Kalau bukan pdf (txt), langsung baca biasa aja
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         return f.read()
 
 
+# Buat bersihin teks seperlunya aja: ubah ke huruf kecil, buang tanda baca, lalu pecah jadi token kata
 def preprocess(text):
-    """Praproses seperlunya: lowercase, hapus tanda baca, dan tokenisasi."""
     text = text.lower()
     text = text.translate(str.maketrans("", "", string.punctuation))
     return tokenizer.tokenize(text)
 
 
+# Buat bikin index dari semua dokumen di folder corpus (hitung unigram, bigram, trigram) terus simpan ke json
 def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
-    """Menghitung unigram, bigram, trigram per dokumen & total korpus, lalu simpan ke JSON."""
     total_uni = FreqDist()
     total_bi = FreqDist()
     total_tri = FreqDist()
     per_dokumen = {}
 
     for nama_file in sorted(os.listdir(corpus_dir)):
+        # Skip aja kalau bukan file .txt atau .pdf
         if not nama_file.lower().endswith((".txt", ".pdf")):
             continue
 
         path = os.path.join(corpus_dir, nama_file)
         tokens = preprocess(read_file_text(path))
 
+        # Hitung frekuensi unigram, bigram, sama trigram di tiap dokumen
         uni = FreqDist(tokens)
         bi = FreqDist(" ".join(g) for g in ngrams(tokens, 2))
         tri = FreqDist(" ".join(g) for g in ngrams(tokens, 3))
 
+        # Masukin ke total hitungan seluruh korpus
         total_uni.update(uni)
         total_bi.update(bi)
         total_tri.update(tri)
@@ -72,6 +77,7 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
         "dokumen": per_dokumen,
     }
 
+    # Pastikan folder index udh ada, baru simpan ke json
     os.makedirs(os.path.dirname(index_file), exist_ok=True)
     with open(index_file, "w", encoding="utf-8") as f:
         json.dump(index_data, f, ensure_ascii=False, indent=2)
@@ -79,16 +85,16 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
     return index_data
 
 
+# Buat ngambil data index dari file json, kalau belum ada langsung dibikinin otomatis
 def load_index(index_file=INDEX_FILE):
-    """Memuat indeks dari file JSON (atau membangun otomatis jika belum ada)."""
     if not os.path.exists(index_file):
         return build_index(CORPUS_DIR, index_file)
     with open(index_file, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
+# Buat nebak kata selanjutnya dari 1 atau 2 kata kueri yg diketik pakai rumus Language Model (Add-k Smoothing)
 def predict_next_word(query, index_data, top_k=5, k=0.01):
-    """Memprediksi kata berikutnya setelah 1 atau 2 kata kueri dengan Add-k Smoothing."""
     tokens = preprocess(query)
     if not tokens:
         return []
@@ -101,7 +107,7 @@ def predict_next_word(query, index_data, top_k=5, k=0.01):
 
     kandidat = []
 
-    # Jika kueri >= 2 kata, cari terlebih dahulu di Trigram: P(w3 | w1, w2)
+    # Kalau kueri udh 2 kata atau lebih, cek dulu di trigram: P(w3 | w1, w2)
     if len(tokens) >= 2:
         konteks = f"{tokens[-2]} {tokens[-1]}"
         count_konteks = bi.get(konteks, 0)
@@ -113,7 +119,7 @@ def predict_next_word(query, index_data, top_k=5, k=0.01):
                     prob = (count + k) / (count_konteks + k * vocab_size)
                     kandidat.append((f"{base_query} {next_word}", prob, "trigram"))
 
-    # Jika kueri 1 kata atau trigram tidak ditemukan, gunakan Bigram: P(w2 | w1)
+    # Kalau kueri cuma 1 kata atau di trigram ngk ketemu, mundur pakai bigram: P(w2 | w1)
     if not kandidat:
         konteks = tokens[-1]
         count_konteks = uni.get(konteks, 0)
@@ -125,6 +131,6 @@ def predict_next_word(query, index_data, top_k=5, k=0.01):
                     prob = (count + k) / (count_konteks + k * vocab_size)
                     kandidat.append((f"{base_query} {next_word}", prob, "bigram"))
 
-    # Sortir berdasarkan probabilitas tertinggi
+    # Urutin dari probabilitas yg paling tinggi terus ambil top_k aja
     kandidat.sort(key=lambda x: x[1], reverse=True)
     return kandidat[:top_k]
