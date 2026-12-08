@@ -14,7 +14,7 @@ Aplikasi desktop sederhana berbasis **Python (Tkinter)** untuk **Prediksi Kueri 
 
 ```text
 .
-├── corpus/            # Dokumen korpus (.pdf / .txt) — minimal 15 dokumen per anggota
+├── corpus/            # Dokumen korpus (.pdf / .txt) — minimal 5 dokumen per anggota
 ├── index/             # Indeks N-gram otomatis (ngram_index.json)
 ├── main.py            # MAIN FILE (Aplikasi Desktop Tkinter)
 ├── ngram_model.py     # Praproses, indeks unigram/bigram/trigram, & prediksi LM
@@ -30,7 +30,7 @@ Aplikasi desktop sederhana berbasis **Python (Tkinter)** untuk **Prediksi Kueri 
    ```bash
    pip install -r requirements.txt
    ```
-2. Masukkan dokumen korpus (`.txt`) ke folder `corpus/`.
+2. Masukkan dokumen korpus (`.pdf / .txt`) ke folder `corpus/`.
 3. Jalankan aplikasi:
    ```bash
    python main.py
