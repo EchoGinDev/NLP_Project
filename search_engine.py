@@ -2,15 +2,22 @@
 (sesuai modul praktikum NLP: scikit-learn TfidfVectorizer & cosine_similarity).
 """
 
+import json
 import os
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from ngram_model import CORPUS_DIR, preprocess, read_file_text
 
+CORPUS_CACHE = os.path.join("index", "corpus_cache.json")
 
-# Buat ngambil semua dokumen (.txt & .pdf) di folder corpus terus siapin versi teks bersihnya
-def load_corpus(corpus_dir=CORPUS_DIR):
+
+# Buat ngambil semua dokumen (.txt & .pdf) di folder corpus, pakai cache json biar pas buka aplikasi langsung cepat
+def load_corpus(corpus_dir=CORPUS_DIR, cache_file=CORPUS_CACHE, force_rebuild=False):
+    if not force_rebuild and os.path.exists(cache_file):
+        with open(cache_file, "r", encoding="utf-8") as f:
+            return json.load(f)
+
     dokumen = []
     for nama_file in sorted(os.listdir(corpus_dir)):
         if not nama_file.lower().endswith((".txt", ".pdf")):
@@ -20,10 +27,14 @@ def load_corpus(corpus_dir=CORPUS_DIR):
         dokumen.append(
             {
                 "nama": nama_file,
-                "isi": isi,
+                "isi": isi[:300],
                 "bersih": " ".join(preprocess(isi)),
             }
         )
+
+    os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+    with open(cache_file, "w", encoding="utf-8") as f:
+        json.dump(dokumen, f, ensure_ascii=False)
     return dokumen
 
 

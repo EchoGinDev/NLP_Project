@@ -9,6 +9,7 @@ from ngram_model import build_index, load_index, predict_next_word
 from search_engine import load_corpus, search_documents
 
 # Muat indeks & korpus saat aplikasi dibuka
+print("Memuat indeks dan korpus...")
 index_data = load_index()
 dokumen_korpus = load_corpus()
 prediksi_terakhir = []
@@ -75,7 +76,7 @@ def cari_dokumen(_event=None):
 def refresh_indeks():
     global index_data, dokumen_korpus
     index_data = build_index()
-    dokumen_korpus = load_corpus()
+    dokumen_korpus = load_corpus(force_rebuild=True)
     update_info()
     update_prediksi()
     messagebox.showinfo("Selesai", f"Indeks diperbarui ({index_data['jumlah_dokumen']} dokumen).")
