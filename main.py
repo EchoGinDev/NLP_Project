@@ -145,6 +145,98 @@ def cari_dokumen(_event=None):
     hasil_box.config(state=tk.DISABLED)
 
 
+def tampilkan_chart():
+    chart_window = tk.Toplevel(root)
+    chart_window.title("Statistik N-gram")
+    chart_window.geometry("720x460")
+    chart_window.minsize(560, 360)
+    chart_window.configure(bg=BG)
+
+    tk.Label(
+        chart_window,
+        text="Jumlah N-gram Unik",
+        font=("Segoe UI", 14, "bold"),
+        bg=BG,
+        fg=NAVY,
+    ).pack(anchor="w", padx=20, pady=(18, 2))
+    tk.Label(
+        chart_window,
+        text=f"Berdasarkan {index_data['jumlah_dokumen']} dokumen",
+        font=("Segoe UI", 9),
+        bg=BG,
+        fg=MUTED,
+    ).pack(anchor="w", padx=20, pady=(0, 12))
+
+    chart = tk.Canvas(
+        chart_window,
+        bg=CARD,
+        highlightbackground=BORDER,
+        highlightthickness=1,
+    )
+    chart.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
+
+    data = (
+        ("Unigram", len(index_data["unigram"]), PRIMARY),
+        ("Bigram", len(index_data["bigram"]), "#0EA5E9"),
+        ("Trigram", len(index_data["trigram"]), "#8B5CF6"),
+    )
+
+    def gambar_chart(_event=None):
+        lebar = chart.winfo_width()
+        tinggi = chart.winfo_height()
+        if lebar < 100 or tinggi < 100:
+            return
+
+        chart.delete("all")
+        kiri, kanan, atas, bawah = 78, 24, 28, 54
+        area_tinggi = tinggi - atas - bawah
+        nilai_maks = max((nilai for _, nilai, _ in data), default=0) or 1
+
+        for langkah in range(5):
+            nilai = nilai_maks * langkah / 4
+            y = tinggi - bawah - area_tinggi * langkah / 4
+            chart.create_line(kiri, y, lebar - kanan, y, fill=BORDER)
+            chart.create_text(
+                kiri - 10,
+                y,
+                text=f"{nilai:,.0f}",
+                anchor="e",
+                fill=MUTED,
+                font=("Segoe UI", 8),
+            )
+
+        jarak = (lebar - kiri - kanan) / len(data)
+        lebar_batang = min(90, jarak * 0.52)
+        for posisi, (nama, nilai, warna) in enumerate(data):
+            tengah = kiri + jarak * (posisi + 0.5)
+            tinggi_batang = area_tinggi * nilai / nilai_maks
+            atas_batang = tinggi - bawah - tinggi_batang
+            chart.create_rectangle(
+                tengah - lebar_batang / 2,
+                atas_batang,
+                tengah + lebar_batang / 2,
+                tinggi - bawah,
+                fill=warna,
+                outline="",
+            )
+            chart.create_text(
+                tengah,
+                max(atas + 10, atas_batang - 12),
+                text=f"{nilai:,}",
+                fill=NAVY,
+                font=("Segoe UI", 9, "bold"),
+            )
+            chart.create_text(
+                tengah,
+                tinggi - bawah + 22,
+                text=nama,
+                fill=TEXT,
+                font=("Segoe UI", 9),
+            )
+
+    chart.bind("<Configure>", gambar_chart)
+
+
 # Buat bikin ulang index CSV di background thread biar UI ngk freeze + tampil progres
 def refresh_indeks():
     btn_refresh.config(state=tk.DISABLED, text="Memulai...")
@@ -232,6 +324,21 @@ btn_refresh = tk.Button(
     cursor="hand2",
     command=refresh_indeks,
 )
+btn_chart = tk.Button(
+    header,
+    text="Statistik Chart",
+    font=("Segoe UI", 10, "bold"),
+    bg="#1E293B",
+    fg="#E2E8F0",
+    activebackground="#334155",
+    activeforeground="#FFFFFF",
+    relief=tk.FLAT,
+    padx=14,
+    pady=7,
+    cursor="hand2",
+    command=tampilkan_chart,
+)
+btn_chart.pack(side=tk.RIGHT, anchor="center", padx=(0, 8))
 btn_refresh.pack(side=tk.RIGHT, anchor="center")
 
 # Accent strip biru tipis di bawah header
