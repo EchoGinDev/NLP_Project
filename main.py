@@ -3,11 +3,18 @@ Prediksi Kueri (Language Model N-gram) + Mesin Pencari Leksikal (TF-IDF).
 """
 
 import ctypes
+import os
 import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
-from ngram_model import index_is_current, load_index, predict_next_word, refresh_index
+from ngram_model import (
+    CORPUS_DIR,
+    index_is_current,
+    load_index,
+    predict_next_word,
+    refresh_index,
+)
 from search_engine import load_corpus, search_documents
 
 # Biar teks Tkinter di Windows tampil tajam (ngk buram di layar High-DPI)
@@ -38,6 +45,7 @@ print("Memuat indeks CSV dan korpus...")
 index_data = load_index()
 dokumen_korpus = load_corpus()
 prediksi_terakhir = []
+dokumen_link_map = {}
 placeholder_aktif = True
 
 
@@ -125,10 +133,51 @@ def pilih_prediksi(_event=None):
     cari_dokumen()
 
 
+def buka_dokumen(nama_file):
+    if (
+        os.path.basename(nama_file) != nama_file
+        or not nama_file.lower().endswith((".pdf", ".txt"))
+    ):
+        messagebox.showerror("Gagal Membuka Dokumen", "Nama atau format dokumen tidak valid.")
+        return
+
+    path = os.path.abspath(os.path.join(CORPUS_DIR, nama_file))
+    if not os.path.isfile(path):
+        messagebox.showerror(
+            "Dokumen Tidak Ditemukan",
+            f"Dokumen '{nama_file}' tidak ditemukan di folder korpus.",
+        )
+        return
+
+    try:
+        os.startfile(path)
+    except OSError as err:
+        messagebox.showerror("Gagal Membuka Dokumen", str(err))
+
+
+def klik_hasil_dokumen(event):
+    for tag in hasil_box.tag_names(f"@{event.x},{event.y}"):
+        if tag in dokumen_link_map:
+            buka_dokumen(dokumen_link_map[tag])
+            return "break"
+
+
+def hover_hasil_dokumen(event):
+    tags = hasil_box.tag_names(f"@{event.x},{event.y}")
+    hasil_box.config(
+        cursor="hand2" if any(tag in dokumen_link_map for tag in tags) else "arrow"
+    )
+
+
 # Buat ngejalanin pencarian dokumen berdasarkan kueri yg diketik, lalu tampilin hasilnya di kotak bawah
 def cari_dokumen(_event=None):
     kueri = get_kueri()
     hasil_box.config(state=tk.NORMAL)
+    hasil_box.config(cursor="arrow")
+    dokumen_link_map.clear()
+    for tag in hasil_box.tag_names():
+        if tag.startswith("dokumen_link_"):
+            hasil_box.tag_delete(tag)
     hasil_box.delete("1.0", tk.END)
 
     if not kueri:
@@ -144,7 +193,15 @@ def cari_dokumen(_event=None):
     else:
         hasil_badge.config(text=f"{len(hasil)} dokumen teratas")
         for i, (nama, skor, cuplikan) in enumerate(hasil, start=1):
-            hasil_box.insert(tk.END, f"{i}. {nama}", "judul")
+            link_tag = f"dokumen_link_{i}"
+            hasil_box.tag_configure(
+                link_tag,
+                font=("Segoe UI", 11, "bold"),
+                foreground=PRIMARY_HOVER,
+                underline=True,
+            )
+            dokumen_link_map[link_tag] = nama
+            hasil_box.insert(tk.END, f"{i}. {nama}", ("judul", link_tag))
             hasil_box.insert(tk.END, f"   [Skor Cosine: {skor:.4f}]\n", "skor")
             hasil_box.insert(tk.END, f"{cuplikan}...\n", "cuplikan")
             if i < len(hasil):
@@ -481,6 +538,9 @@ hasil_box.tag_configure("skor", font=("Segoe UI", 9, "bold"), foreground=GREEN)
 hasil_box.tag_configure("cuplikan", font=("Segoe UI", 10), foreground="#334155", spacing3=4)
 hasil_box.tag_configure("garis", foreground="#E2E8F0", spacing1=2, spacing3=6)
 hasil_box.tag_configure("muted", font=("Segoe UI", 10, "italic"), foreground=MUTED)
+hasil_box.bind("<Button-1>", klik_hasil_dokumen)
+hasil_box.bind("<Motion>", hover_hasil_dokumen)
+hasil_box.bind("<Leave>", lambda _event: hasil_box.config(cursor="arrow"))
 
 # Pesan awal di kotak hasil
 hasil_box.config(state=tk.NORMAL)
