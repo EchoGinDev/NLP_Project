@@ -3,6 +3,7 @@ Prediksi Kueri (Language Model N-gram) + Mesin Pencari Leksikal (TF-IDF).
 """
 
 import ctypes
+import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
@@ -144,22 +145,43 @@ def cari_dokumen(_event=None):
     hasil_box.config(state=tk.DISABLED)
 
 
-# Buat bikin ulang index CSV sama muat ulang korpus kalau baru nambahin file di folder corpus
+# Buat bikin ulang index CSV di background thread biar UI ngk freeze + tampil progres
 def refresh_indeks():
-    global index_data, dokumen_korpus
-    btn_refresh.config(state=tk.DISABLED, text="Memproses...")
-    root.update_idletasks()
-    try:
-        index_data = build_index()
-        dokumen_korpus = load_corpus(force_rebuild=True)
-        update_info()
-        update_prediksi()
-        messagebox.showinfo(
-            "Selesai",
-            f"Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen).",
-        )
-    finally:
-        btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks")
+    btn_refresh.config(state=tk.DISABLED, text="Memulai...")
+
+    def _kerja():
+        global index_data, dokumen_korpus
+        try:
+            def _progres(sekarang, total):
+                root.after(0, lambda: btn_refresh.config(text=f"Memproses {sekarang}/{total}..."))
+
+            # Sekali baca semua PDF langsung bikin ngram_index.csv, dokumen_ngram_index.csv, & corpus_cache.csv
+            new_index = build_index(on_progress=_progres)
+            new_corpus = load_corpus()
+
+            def _selesai():
+                global index_data, dokumen_korpus
+                index_data = new_index
+                dokumen_korpus = new_corpus
+                update_info()
+                update_prediksi()
+                btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks")
+                messagebox.showinfo(
+                    "Selesai",
+                    f"Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen).",
+                )
+
+            root.after(0, _selesai)
+        except Exception as err:
+            root.after(
+                0,
+                lambda: (
+                    btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks"),
+                    messagebox.showerror("Gagal Refresh Indeks", str(err)),
+                ),
+            )
+
+    threading.Thread(target=_kerja, daemon=True).start()
 
 
 # --- Setup Jendela Utama (Tkinter Modern) ---

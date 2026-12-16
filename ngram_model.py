@@ -16,6 +16,7 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 CORPUS_DIR = "corpus"
 INDEX_FILE = os.path.join("index", "ngram_index.csv")
 DOC_INDEX_FILE = os.path.join("index", "dokumen_ngram_index.csv")
+CORPUS_CACHE_FILE = os.path.join("index", "corpus_cache.csv")
 
 tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
 
@@ -38,20 +39,32 @@ def preprocess(text):
     return tokenizer.tokenize(text)
 
 
-# Buat bikin index dari semua dokumen di folder corpus (hitung unigram, bigram, trigram) terus simpan ke csv
-def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE, doc_index_file=DOC_INDEX_FILE):
+# Buat bikin index dari semua dokumen di folder corpus sekali baca aja (hemat waktu 2x) terus simpan ke csv
+def build_index(
+    corpus_dir=CORPUS_DIR,
+    index_file=INDEX_FILE,
+    doc_index_file=DOC_INDEX_FILE,
+    corpus_cache_file=CORPUS_CACHE_FILE,
+    on_progress=None,
+):
     total_uni = FreqDist()
     total_bi = FreqDist()
     total_tri = FreqDist()
     per_dokumen = {}
+    dok_cache = []
 
-    for nama_file in sorted(os.listdir(corpus_dir)):
-        # Skip aja kalau bukan file .txt atau .pdf
-        if not nama_file.lower().endswith((".txt", ".pdf")):
-            continue
+    daftar_file = [
+        f for f in sorted(os.listdir(corpus_dir)) if f.lower().endswith((".txt", ".pdf"))
+    ]
+    total_file = len(daftar_file)
+
+    for idx, nama_file in enumerate(daftar_file, start=1):
+        if on_progress:
+            on_progress(idx, total_file)
 
         path = os.path.join(corpus_dir, nama_file)
-        tokens = preprocess(read_file_text(path))
+        isi = read_file_text(path).strip()
+        tokens = preprocess(isi)
 
         # Hitung frekuensi unigram, bigram, sama trigram di tiap dokumen
         uni = FreqDist(tokens)
@@ -68,8 +81,15 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE, doc_index_file=DOC
             "bigram": bi,
             "trigram": tri,
         }
+        dok_cache.append(
+            {
+                "nama": nama_file,
+                "isi": isi[:300].replace("\n", " "),
+                "bersih": " ".join(tokens),
+            }
+        )
 
-    # Pastikan folder index udh ada, baru simpan total korpus & per artikel ke csv
+    # Pastikan folder index udh ada, baru simpan total korpus, per artikel, & cache korpus ke csv sekaligus
     os.makedirs(os.path.dirname(index_file), exist_ok=True)
     with open(index_file, "w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
@@ -85,6 +105,12 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE, doc_index_file=DOC
             for tipe in ("unigram", "bigram", "trigram"):
                 for phrase, count in data_dok[tipe].most_common():
                     writer.writerow([nama_file, tipe, phrase, count])
+
+    if corpus_cache_file:
+        with open(corpus_cache_file, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=["nama", "isi", "bersih"])
+            writer.writeheader()
+            writer.writerows(dok_cache)
 
     return {
         "jumlah_dokumen": len(per_dokumen),
