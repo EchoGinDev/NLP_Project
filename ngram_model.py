@@ -2,7 +2,7 @@
 dan prediksi kueri menggunakan Language Model (Add-k Smoothing).
 """
 
-import json
+import csv
 import logging
 import os
 import string
@@ -14,7 +14,8 @@ from pypdf import PdfReader
 logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 CORPUS_DIR = "corpus"
-INDEX_FILE = os.path.join("index", "ngram_index.json")
+INDEX_FILE = os.path.join("index", "ngram_index.csv")
+DOC_INDEX_FILE = os.path.join("index", "dokumen_ngram_index.csv")
 
 tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
 
@@ -37,8 +38,8 @@ def preprocess(text):
     return tokenizer.tokenize(text)
 
 
-# Buat bikin index dari semua dokumen di folder corpus (hitung unigram, bigram, trigram) terus simpan ke json
-def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
+# Buat bikin index dari semua dokumen di folder corpus (hitung unigram, bigram, trigram) terus simpan ke csv
+def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE, doc_index_file=DOC_INDEX_FILE):
     total_uni = FreqDist()
     total_bi = FreqDist()
     total_tri = FreqDist()
@@ -63,34 +64,67 @@ def build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE):
         total_tri.update(tri)
 
         per_dokumen[nama_file] = {
-            "unigram": dict(uni),
-            "bigram": dict(bi),
-            "trigram": dict(tri),
+            "unigram": uni,
+            "bigram": bi,
+            "trigram": tri,
         }
 
-    index_data = {
+    # Pastikan folder index udh ada, baru simpan total korpus & per artikel ke csv
+    os.makedirs(os.path.dirname(index_file), exist_ok=True)
+    with open(index_file, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["tipe", "ngram", "count"])
+        for tipe, dist in (("unigram", total_uni), ("bigram", total_bi), ("trigram", total_tri)):
+            for phrase, count in dist.most_common():
+                writer.writerow([tipe, phrase, count])
+
+    with open(doc_index_file, "w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["dokumen", "tipe", "ngram", "count"])
+        for nama_file, data_dok in per_dokumen.items():
+            for tipe in ("unigram", "bigram", "trigram"):
+                for phrase, count in data_dok[tipe].most_common():
+                    writer.writerow([nama_file, tipe, phrase, count])
+
+    return {
         "jumlah_dokumen": len(per_dokumen),
         "vocab_size": len(total_uni),
         "unigram": dict(total_uni),
         "bigram": dict(total_bi),
         "trigram": dict(total_tri),
-        "dokumen": per_dokumen,
     }
 
-    # Pastikan folder index udh ada, baru simpan ke json
-    os.makedirs(os.path.dirname(index_file), exist_ok=True)
-    with open(index_file, "w", encoding="utf-8") as f:
-        json.dump(index_data, f, ensure_ascii=False, indent=2)
 
-    return index_data
-
-
-# Buat ngambil data index dari file json, kalau belum ada langsung dibikinin otomatis
-def load_index(index_file=INDEX_FILE):
+# Buat ngambil data index dari file csv, kalau belum ada langsung dibikinin otomatis
+def load_index(index_file=INDEX_FILE, doc_index_file=DOC_INDEX_FILE):
     if not os.path.exists(index_file):
-        return build_index(CORPUS_DIR, index_file)
-    with open(index_file, "r", encoding="utf-8") as f:
-        return json.load(f)
+        return build_index(CORPUS_DIR, index_file, doc_index_file)
+
+    uni, bi, tri = {}, {}, {}
+    with open(index_file, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            tipe = row["tipe"]
+            count = int(row["count"])
+            if tipe == "unigram":
+                uni[row["ngram"]] = count
+            elif tipe == "bigram":
+                bi[row["ngram"]] = count
+            elif tipe == "trigram":
+                tri[row["ngram"]] = count
+
+    # Hitung jumlah dokumen yg ada di folder corpus
+    jumlah_dok = sum(
+        1 for f in os.listdir(CORPUS_DIR) if f.lower().endswith((".txt", ".pdf"))
+    )
+
+    return {
+        "jumlah_dokumen": jumlah_dok,
+        "vocab_size": len(uni),
+        "unigram": uni,
+        "bigram": bi,
+        "trigram": tri,
+    }
 
 
 # Buat nebak kata selanjutnya dari 1 atau 2 kata kueri yg diketik pakai rumus Language Model (Add-k Smoothing)

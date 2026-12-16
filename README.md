@@ -14,10 +14,11 @@ Aplikasi desktop sederhana berbasis **Python (Tkinter)** untuk **Prediksi Kueri 
 
 ```text
 .
-├── corpus/            # Dokumen korpus (.pdf / .txt) — minimal 5 dokumen per anggota
-├── index/             # Indeks N-gram otomatis (ngram_index.json)
+├── corpus/            # Dokumen korpus (.pdf / .txt) — 3 topik IT
+├── index/             # Indeks N-gram & cache korpus otomatis (.csv)
+├── docs/              # Modul penjelasan (.md & .pdf), PPT presentasi, & diagram arsitektur
 ├── main.py            # MAIN FILE (Aplikasi Desktop Tkinter)
-├── ngram_model.py     # Praproses, indeks unigram/bigram/trigram, & prediksi LM
+├── ngram_model.py     # Praproses, indeks unigram/bigram/trigram (.csv), & prediksi LM
 ├── search_engine.py   # Mesin pencari leksikal (TF-IDF + Cosine Similarity)
 ├── requirements.txt   # Dependensi (nltk, scikit-learn, pypdf)
 ├── ReadMe.txt         # Dokumentasi wajib untuk pengumpulan eclass

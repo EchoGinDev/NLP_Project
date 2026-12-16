@@ -1,49 +1,115 @@
-"""Main file aplikasi desktop sederhana (Tkinter) untuk Tugas B NLP:
+"""Main file aplikasi desktop modern (Tkinter) untuk Tugas B NLP:
 Prediksi Kueri (Language Model N-gram) + Mesin Pencari Leksikal (TF-IDF).
 """
 
+import ctypes
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
 from ngram_model import build_index, load_index, predict_next_word
 from search_engine import load_corpus, search_documents
 
-# Muat indeks & korpus saat aplikasi dibuka
-print("Memuat indeks dan korpus...")
+# Biar teks Tkinter di Windows tampil tajam (ngk buram di layar High-DPI)
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
+except Exception:
+    pass
+
+# Palet warna modern (Navy + Royal Blue + Soft Slate)
+BG = "#F1F5F9"
+CARD = "#FFFFFF"
+NAVY = "#0F172A"
+PRIMARY = "#2563EB"
+PRIMARY_HOVER = "#1D4ED8"
+SECONDARY = "#E2E8F0"
+SECONDARY_HOVER = "#CBD5E1"
+TEXT = "#1E293B"
+MUTED = "#64748B"
+BORDER = "#CBD5E1"
+SELECT_BG = "#DBEAFE"
+SELECT_FG = "#1E3A8A"
+GREEN = "#15803D"
+
+PLACEHOLDER = "Ketik 1 atau 2 kata kueri (misal: cloud computing, analisis sentimen)..."
+
+# Muat indeks CSV & korpus saat aplikasi dibuka
+print("Memuat indeks CSV dan korpus...")
 index_data = load_index()
 dokumen_korpus = load_corpus()
 prediksi_terakhir = []
+placeholder_aktif = True
 
 
-# Buat update tulisan info jumlah dokumen, unigram, bigram, sama trigram di bagian atas
+# Buat update tulisan info jumlah dokumen, unigram, bigram, sama trigram di bagian header
 def update_info():
     info_label.config(
         text=(
-            f"Dokumen: {index_data['jumlah_dokumen']} | "
-            f"Unigram: {len(index_data['unigram'])} | "
-            f"Bigram: {len(index_data['bigram'])} | "
-            f"Trigram: {len(index_data['trigram'])}"
+            f"{index_data['jumlah_dokumen']} Dokumen   •   "
+            f"{len(index_data['unigram']):,} Unigram   •   "
+            f"{len(index_data['bigram']):,} Bigram   •   "
+            f"{len(index_data['trigram']):,} Trigram"
         )
     )
+
+
+# Buat ambil teks kueri yg beneran diketik (abaikan kalau masih teks placeholder)
+def get_kueri():
+    if placeholder_aktif:
+        return ""
+    return entry_kueri.get().strip()
+
+
+# Buat hilangin placeholder pas kotak kueri diklik
+def on_focus_in(_event=None):
+    global placeholder_aktif
+    input_border.config(bg=PRIMARY)
+    if placeholder_aktif:
+        entry_kueri.delete(0, tk.END)
+        entry_kueri.config(fg=TEXT)
+        placeholder_aktif = False
+
+
+# Buat balikin placeholder kalau kotak kueri kosong pas fokus pindah
+def on_focus_out(_event=None):
+    global placeholder_aktif
+    input_border.config(bg=BORDER)
+    if not entry_kueri.get().strip():
+        placeholder_aktif = True
+        entry_kueri.delete(0, tk.END)
+        entry_kueri.insert(0, PLACEHOLDER)
+        entry_kueri.config(fg=MUTED)
 
 
 # Jalan otomatis tiap kali ngetik di kotak kueri, buat munculin saran kata selanjutnya
 def update_prediksi(_event=None):
     global prediksi_terakhir
-    kueri = entry_kueri.get().strip()
+    kueri = get_kueri()
     list_prediksi.delete(0, tk.END)
     prediksi_terakhir = predict_next_word(kueri, index_data, top_k=5)
 
-    for saran, prob, model in prediksi_terakhir:
-        list_prediksi.insert(tk.END, f"{saran}   (P={prob:.4f}, {model})")
+    if not kueri:
+        pred_badge.config(text="Ketik kueri untuk melihat saran")
+        return
+
+    if not prediksi_terakhir:
+        pred_badge.config(text="0 saran")
+        list_prediksi.insert(tk.END, "  Tidak ada prediksi kata berikutnya di korpus.")
+        return
+
+    pred_badge.config(text=f"Top-{len(prediksi_terakhir)} kandidat")
+    for i, (saran, prob, model) in enumerate(prediksi_terakhir, start=1):
+        list_prediksi.insert(tk.END, f"  {i}.  {saran:<38}  P = {prob:.4f}   [{model}]")
 
 
 # Kalau salah satu saran diklik, langsung masukin ke kotak kueri terus cari dokumennya
 def pilih_prediksi(_event=None):
+    global placeholder_aktif
     pilihan = list_prediksi.curselection()
-    if not pilihan:
+    if not pilihan or pilihan[0] >= len(prediksi_terakhir):
         return
     saran = prediksi_terakhir[pilihan[0]][0]
+    placeholder_aktif = False
+    entry_kueri.config(fg=TEXT)
     entry_kueri.delete(0, tk.END)
     entry_kueri.insert(0, saran)
     update_prediksi()
@@ -52,69 +118,238 @@ def pilih_prediksi(_event=None):
 
 # Buat ngejalanin pencarian dokumen berdasarkan kueri yg diketik, lalu tampilin hasilnya di kotak bawah
 def cari_dokumen(_event=None):
-    kueri = entry_kueri.get().strip()
+    kueri = get_kueri()
     hasil_box.config(state=tk.NORMAL)
     hasil_box.delete("1.0", tk.END)
 
     if not kueri:
-        hasil_box.insert(tk.END, "Masukkan kueri terlebih dahulu.")
+        hasil_badge.config(text="")
+        hasil_box.insert(tk.END, "Masukkan kueri terlebih dahulu untuk mulai mencari dokumen.", "muted")
         hasil_box.config(state=tk.DISABLED)
         return
 
     hasil = search_documents(kueri, dokumen_korpus, top_k=5)
     if not hasil:
-        hasil_box.insert(tk.END, f"Tidak ada dokumen yang cocok untuk: '{kueri}'")
+        hasil_badge.config(text="0 dokumen")
+        hasil_box.insert(tk.END, f"Tidak ada dokumen yang cocok untuk kueri: '{kueri}'", "muted")
     else:
+        hasil_badge.config(text=f"{len(hasil)} dokumen teratas")
         for i, (nama, skor, cuplikan) in enumerate(hasil, start=1):
-            hasil_box.insert(tk.END, f"{i}. {nama} (Skor Cosine: {skor:.4f})\n")
-            hasil_box.insert(tk.END, f"   {cuplikan}...\n\n")
+            hasil_box.insert(tk.END, f"{i}. {nama}", "judul")
+            hasil_box.insert(tk.END, f"   [Skor Cosine: {skor:.4f}]\n", "skor")
+            hasil_box.insert(tk.END, f"{cuplikan}...\n", "cuplikan")
+            if i < len(hasil):
+                hasil_box.insert(tk.END, "─" * 78 + "\n", "garis")
 
     hasil_box.config(state=tk.DISABLED)
 
 
-# Buat bikin ulang index sama muat ulang korpus kalau baru nambahin file di folder corpus
+# Buat bikin ulang index CSV sama muat ulang korpus kalau baru nambahin file di folder corpus
 def refresh_indeks():
     global index_data, dokumen_korpus
-    index_data = build_index()
-    dokumen_korpus = load_corpus(force_rebuild=True)
-    update_info()
-    update_prediksi()
-    messagebox.showinfo("Selesai", f"Indeks diperbarui ({index_data['jumlah_dokumen']} dokumen).")
+    btn_refresh.config(state=tk.DISABLED, text="Memproses...")
+    root.update_idletasks()
+    try:
+        index_data = build_index()
+        dokumen_korpus = load_corpus(force_rebuild=True)
+        update_info()
+        update_prediksi()
+        messagebox.showinfo(
+            "Selesai",
+            f"Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen).",
+        )
+    finally:
+        btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks")
 
 
-# --- Antarmuka Desktop (Tkinter) ---
+# --- Setup Jendela Utama (Tkinter Modern) ---
 root = tk.Tk()
-root.title("Prediksi Kueri & Mesin Pencari - Tugas B NLP")
-root.geometry("680x540")
+root.title("Prediksi Kueri & Mesin Pencari — Tugas B NLP")
+root.geometry("840x660")
+root.minsize(720, 560)
+root.configure(bg=BG)
 
-tk.Label(root, text="Prediksi Kueri & Mesin Pencari", font=("Arial", 14, "bold")).pack(pady=(12, 2))
-info_label = tk.Label(root, text="", fg="gray")
-info_label.pack(pady=(0, 8))
+# Header Banner
+header = tk.Frame(root, bg=NAVY, padx=24, pady=18)
+header.pack(fill=tk.X)
 
-frame_input = tk.Frame(root)
-frame_input.pack(fill=tk.X, padx=16)
+header_left = tk.Frame(header, bg=NAVY)
+header_left.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-entry_kueri = tk.Entry(frame_input, font=("Arial", 11))
-entry_kueri.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 6))
+tk.Label(
+    header_left,
+    text="Prediksi Kueri & Mesin Pencari",
+    font=("Segoe UI", 17, "bold"),
+    bg=NAVY,
+    fg="#FFFFFF",
+).pack(anchor="w")
+
+info_label = tk.Label(
+    header_left,
+    text="",
+    font=("Segoe UI", 10),
+    bg=NAVY,
+    fg="#93C5FD",
+)
+info_label.pack(anchor="w", pady=(3, 0))
+
+btn_refresh = tk.Button(
+    header,
+    text="Refresh Indeks",
+    font=("Segoe UI", 10, "bold"),
+    bg="#1E293B",
+    fg="#E2E8F0",
+    activebackground="#334155",
+    activeforeground="#FFFFFF",
+    relief=tk.FLAT,
+    padx=14,
+    pady=7,
+    cursor="hand2",
+    command=refresh_indeks,
+)
+btn_refresh.pack(side=tk.RIGHT, anchor="center")
+
+# Accent strip biru tipis di bawah header
+tk.Frame(root, bg=PRIMARY, height=3).pack(fill=tk.X)
+
+# Kontainer konten utama
+content = tk.Frame(root, bg=BG, padx=24, pady=18)
+content.pack(fill=tk.BOTH, expand=True)
+
+# --- Bagian Input Kueri ---
+search_row = tk.Frame(content, bg=BG)
+search_row.pack(fill=tk.X, pady=(0, 14))
+
+input_border = tk.Frame(search_row, bg=BORDER, padx=2, pady=2)
+input_border.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 10))
+
+entry_kueri = tk.Entry(
+    input_border,
+    font=("Segoe UI", 11),
+    bg=CARD,
+    fg=MUTED,
+    relief=tk.FLAT,
+    insertbackground=PRIMARY,
+)
+entry_kueri.pack(fill=tk.X, ipady=8, ipadx=10)
+entry_kueri.insert(0, PLACEHOLDER)
+entry_kueri.bind("<FocusIn>", on_focus_in)
+entry_kueri.bind("<FocusOut>", on_focus_out)
 entry_kueri.bind("<KeyRelease>", update_prediksi)
 entry_kueri.bind("<Return>", cari_dokumen)
-entry_kueri.focus()
 
-tk.Button(frame_input, text="Cari", width=10, command=cari_dokumen).pack(side=tk.LEFT, padx=(0, 6))
-tk.Button(frame_input, text="Refresh Indeks", command=refresh_indeks).pack(side=tk.LEFT)
-
-tk.Label(root, text="Saran Prediksi Kata Berikutnya (klik untuk pilih):", anchor="w").pack(
-    fill=tk.X, padx=16, pady=(12, 2)
+btn_cari = tk.Button(
+    search_row,
+    text="Cari Dokumen",
+    font=("Segoe UI", 10, "bold"),
+    bg=PRIMARY,
+    fg="#FFFFFF",
+    activebackground=PRIMARY_HOVER,
+    activeforeground="#FFFFFF",
+    relief=tk.FLAT,
+    padx=20,
+    pady=9,
+    cursor="hand2",
+    command=cari_dokumen,
 )
-list_prediksi = tk.Listbox(root, height=6, font=("Consolas", 10))
-list_prediksi.pack(fill=tk.X, padx=16)
+btn_cari.pack(side=tk.RIGHT)
+btn_cari.bind("<Enter>", lambda _e: btn_cari.config(bg=PRIMARY_HOVER))
+btn_cari.bind("<Leave>", lambda _e: btn_cari.config(bg=PRIMARY))
+
+# --- Kartu Saran Prediksi ---
+pred_card = tk.Frame(content, bg=CARD, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=12)
+pred_card.pack(fill=tk.X, pady=(0, 14))
+
+pred_head = tk.Frame(pred_card, bg=CARD)
+pred_head.pack(fill=tk.X, pady=(0, 6))
+
+tk.Label(
+    pred_head,
+    text="Saran Prediksi Kata Berikutnya (Language Model N-gram)",
+    font=("Segoe UI", 10, "bold"),
+    bg=CARD,
+    fg=NAVY,
+).pack(side=tk.LEFT)
+
+pred_badge = tk.Label(
+    pred_head,
+    text="Ketik kueri untuk melihat saran",
+    font=("Segoe UI", 9),
+    bg=CARD,
+    fg=MUTED,
+)
+pred_badge.pack(side=tk.RIGHT)
+
+list_prediksi = tk.Listbox(
+    pred_card,
+    height=5,
+    font=("Consolas", 10),
+    bg=CARD,
+    fg=TEXT,
+    selectbackground=SELECT_BG,
+    selectforeground=SELECT_FG,
+    relief=tk.FLAT,
+    highlightthickness=0,
+    activestyle="none",
+    cursor="hand2",
+)
+list_prediksi.pack(fill=tk.X)
 list_prediksi.bind("<<ListboxSelect>>", pilih_prediksi)
 
-tk.Label(root, text="Hasil Mesin Pencari Leksikal (TF-IDF + Cosine Similarity):", anchor="w").pack(
-    fill=tk.X, padx=16, pady=(12, 2)
+# --- Kartu Hasil Pencarian ---
+hasil_card = tk.Frame(content, bg=CARD, highlightbackground=BORDER, highlightthickness=1, padx=14, pady=12)
+hasil_card.pack(fill=tk.BOTH, expand=True)
+
+hasil_head = tk.Frame(hasil_card, bg=CARD)
+hasil_head.pack(fill=tk.X, pady=(0, 6))
+
+tk.Label(
+    hasil_head,
+    text="Hasil Mesin Pencari Leksikal (TF-IDF + Cosine Similarity)",
+    font=("Segoe UI", 10, "bold"),
+    bg=CARD,
+    fg=NAVY,
+).pack(side=tk.LEFT)
+
+hasil_badge = tk.Label(
+    hasil_head,
+    text="",
+    font=("Segoe UI", 9, "bold"),
+    bg=CARD,
+    fg=GREEN,
 )
-hasil_box = scrolledtext.ScrolledText(root, wrap=tk.WORD, font=("Arial", 10), state=tk.DISABLED)
-hasil_box.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 14))
+hasil_badge.pack(side=tk.RIGHT)
+
+hasil_box = scrolledtext.ScrolledText(
+    hasil_card,
+    wrap=tk.WORD,
+    font=("Segoe UI", 10),
+    bg=CARD,
+    fg=TEXT,
+    relief=tk.FLAT,
+    highlightthickness=0,
+    padx=4,
+    pady=4,
+    state=tk.DISABLED,
+)
+hasil_box.pack(fill=tk.BOTH, expand=True)
+
+# Tag warna biar tampilan hasil pencarian rapi & enak dibaca
+hasil_box.tag_configure("judul", font=("Segoe UI", 11, "bold"), foreground=PRIMARY_HOVER)
+hasil_box.tag_configure("skor", font=("Segoe UI", 9, "bold"), foreground=GREEN)
+hasil_box.tag_configure("cuplikan", font=("Segoe UI", 10), foreground="#334155", spacing3=4)
+hasil_box.tag_configure("garis", foreground="#E2E8F0", spacing1=2, spacing3=6)
+hasil_box.tag_configure("muted", font=("Segoe UI", 10, "italic"), foreground=MUTED)
+
+# Pesan awal di kotak hasil
+hasil_box.config(state=tk.NORMAL)
+hasil_box.insert(
+    tk.END,
+    "Mulai ketik 1 atau 2 kata di kotak pencarian di atas untuk melihat prediksi kata berikutnya,\n"
+    "lalu klik salah satu saran atau tekan Enter untuk melihat ranking dokumen relevan.",
+    "muted",
+)
+hasil_box.config(state=tk.DISABLED)
 
 update_info()
 

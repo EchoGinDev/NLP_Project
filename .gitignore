@@ -13,6 +13,7 @@ env/
 
 # Generated index files (dibangun otomatis lewat main.py)
 index/*.json
+index/*.csv
 
 # Materi kuliah & panduan dosen (tidak diunggah ke GitHub)
 reference/

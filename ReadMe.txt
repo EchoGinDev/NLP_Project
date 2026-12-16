@@ -12,7 +12,9 @@ ANGGOTA KELOMPOK:
 1. STRUKTUR BERKAS
 --------------------------------------------------------------------
 - corpus/          : Folder dokumen korpus (.pdf / .txt) — minimal 15 dokumen per anggota.
-- index/           : Tempat penyimpanan ngram_index.json (dibuat otomatis).
+- index/           : Tempat penyimpanan indeks CSV (ngram_index.csv, dokumen_ngram_index.csv,
+                     corpus_cache.csv — dibuat otomatis).
+- docs/            : Modul penjelasan proyek (.md & .pdf), PPT presentasi, & diagram arsitektur.
 - main.py          : MAIN FILE — antarmuka desktop Tkinter.
 - ngram_model.py   : Praproses teks, hitung unigram/bigram/trigram, simpan indeks,
                      dan prediksi kueri (Language Model Add-k Smoothing).
