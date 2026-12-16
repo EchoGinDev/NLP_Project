@@ -7,7 +7,7 @@ import os
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-from ngram_model import CORPUS_DIR, preprocess, read_file_text
+from ngram_model import CORPUS_DIR, preprocess, read_document_text
 
 csv.field_size_limit(10_000_000)
 
@@ -25,7 +25,10 @@ def load_corpus(corpus_dir=CORPUS_DIR, cache_file=CORPUS_CACHE, force_rebuild=Fa
         if not nama_file.lower().endswith((".txt", ".pdf")):
             continue
         path = os.path.join(corpus_dir, nama_file)
-        isi = read_file_text(path).strip()
+        isi = read_document_text(path)
+        if isi is None:
+            continue
+        isi = isi.strip()
         dokumen.append(
             {
                 "nama": nama_file,

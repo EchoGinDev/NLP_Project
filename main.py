@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
-from ngram_model import build_index, index_is_current, load_index, predict_next_word
+from ngram_model import index_is_current, load_index, predict_next_word, refresh_index
 from search_engine import load_corpus, search_documents
 
 # Biar teks Tkinter di Windows tampil tajam (ngk buram di layar High-DPI)
@@ -43,9 +43,17 @@ placeholder_aktif = True
 
 # Buat update tulisan info jumlah dokumen, unigram, bigram, sama trigram di bagian header
 def update_info():
+    valid = index_data["jumlah_dokumen"]
+    rusak = index_data.get("jumlah_dokumen_tidak_terbaca", 0)
+    total = valid + rusak
+
+    dokumen_text = f"{valid} Dokumen"
+    if rusak:
+        dokumen_text = f"{valid} dari {total} Dokumen"
+
     info_label.config(
         text=(
-            f"{index_data['jumlah_dokumen']} Dokumen   •   "
+            f"{dokumen_text}   •   "
             f"{len(index_data['unigram']):,} Unigram   •   "
             f"{len(index_data['bigram']):,} Bigram   •   "
             f"{len(index_data['trigram']):,} Trigram"
@@ -250,20 +258,21 @@ def refresh_indeks():
             if index_is_current():
                 new_index = index_data
             else:
-                # Sekali baca semua PDF langsung bikin ngram_index.csv, dokumen_ngram_index.csv, & corpus_cache.csv
-                new_index = build_index(on_progress=_progres)
+                new_index = refresh_index(on_progress=_progres)
             new_corpus = load_corpus()
 
             def _selesai():
                 global index_data, dokumen_korpus
                 index_data = new_index
                 dokumen_korpus = new_corpus
+                tidak_terbaca = index_data["jumlah_dokumen_tidak_terbaca"]
                 update_info()
                 update_prediksi()
                 btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks")
                 messagebox.showinfo(
                     "Selesai",
-                    f"Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen).",
+                    f"""Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen valid).
+{tidak_terbaca} dokumen tidak terbaca karena format tidak sesuai atau file rusak.""",
                 )
 
             root.after(0, _selesai)
