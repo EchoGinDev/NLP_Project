@@ -121,6 +121,36 @@ def build_index(
     }
 
 
+def index_is_current(
+    corpus_dir=CORPUS_DIR,
+    index_file=INDEX_FILE,
+    doc_index_file=DOC_INDEX_FILE,
+    corpus_cache_file=CORPUS_CACHE_FILE,
+):
+    source_files = [
+        os.path.join(corpus_dir, nama_file)
+        for nama_file in os.listdir(corpus_dir)
+        if nama_file.lower().endswith((".txt", ".pdf"))
+    ]
+    output_files = (index_file, doc_index_file, corpus_cache_file)
+    if not all(os.path.isfile(path) for path in output_files):
+        return False
+
+    with open(corpus_cache_file, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "nama" not in reader.fieldnames:
+            return False
+        cached_names = {row["nama"] for row in reader if row.get("nama")}
+    if cached_names != {os.path.basename(path) for path in source_files}:
+        return False
+
+    if not source_files:
+        return True
+
+    newest_source = max(os.stat(path).st_mtime_ns for path in source_files)
+    return all(os.stat(path).st_mtime_ns >= newest_source for path in output_files)
+
+
 # Buat ngambil data index dari file csv, kalau belum ada langsung dibikinin otomatis
 def load_index(index_file=INDEX_FILE, doc_index_file=DOC_INDEX_FILE):
     if not os.path.exists(index_file):

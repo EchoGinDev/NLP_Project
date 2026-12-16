@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 
-from ngram_model import build_index, load_index, predict_next_word
+from ngram_model import build_index, index_is_current, load_index, predict_next_word
 from search_engine import load_corpus, search_documents
 
 # Biar teks Tkinter di Windows tampil tajam (ngk buram di layar High-DPI)
@@ -155,8 +155,11 @@ def refresh_indeks():
             def _progres(sekarang, total):
                 root.after(0, lambda: btn_refresh.config(text=f"Memproses {sekarang}/{total}..."))
 
-            # Sekali baca semua PDF langsung bikin ngram_index.csv, dokumen_ngram_index.csv, & corpus_cache.csv
-            new_index = build_index(on_progress=_progres)
+            if index_is_current():
+                new_index = index_data
+            else:
+                # Sekali baca semua PDF langsung bikin ngram_index.csv, dokumen_ngram_index.csv, & corpus_cache.csv
+                new_index = build_index(on_progress=_progres)
             new_corpus = load_corpus()
 
             def _selesai():
