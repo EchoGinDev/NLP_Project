@@ -356,6 +356,9 @@ root.configure(bg=BG)
 header = tk.Frame(root, bg=NAVY, padx=24, pady=18)
 header.pack(fill=tk.X)
 
+header_actions = tk.Frame(header, bg=NAVY)
+header_actions.pack(side=tk.RIGHT, anchor="center", padx=(12, 0))
+
 header_left = tk.Frame(header, bg=NAVY)
 header_left.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
@@ -377,7 +380,7 @@ info_label = tk.Label(
 info_label.pack(anchor="w", pady=(3, 0))
 
 btn_refresh = tk.Button(
-    header,
+    header_actions,
     text="Refresh Indeks",
     font=("Segoe UI", 10, "bold"),
     bg="#1E293B",
@@ -387,11 +390,12 @@ btn_refresh = tk.Button(
     relief=tk.FLAT,
     padx=14,
     pady=7,
+    width=16,
     cursor="hand2",
     command=refresh_indeks,
 )
 btn_chart = tk.Button(
-    header,
+    header_actions,
     text="Statistik Chart",
     font=("Segoe UI", 10, "bold"),
     bg="#1E293B",
@@ -401,11 +405,12 @@ btn_chart = tk.Button(
     relief=tk.FLAT,
     padx=14,
     pady=7,
+    width=16,
     cursor="hand2",
     command=tampilkan_chart,
 )
-btn_chart.pack(side=tk.RIGHT, anchor="center", padx=(0, 8))
-btn_refresh.pack(side=tk.RIGHT, anchor="center")
+btn_chart.pack(side=tk.LEFT)
+btn_refresh.pack(side=tk.LEFT, padx=(10, 0))
 
 # Accent strip biru tipis di bawah header
 tk.Frame(root, bg=PRIMARY, height=3).pack(fill=tk.X)
