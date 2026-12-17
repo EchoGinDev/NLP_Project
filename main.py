@@ -325,7 +325,7 @@ def refresh_indeks():
                 tidak_terbaca = index_data["jumlah_dokumen_tidak_terbaca"]
                 update_info()
                 update_prediksi()
-                btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks")
+                btn_refresh.config(state=tk.NORMAL, text="Refresh")
                 messagebox.showinfo(
                     "Selesai",
                     f"""Indeks CSV berhasil diperbarui ({index_data['jumlah_dokumen']} dokumen valid).
@@ -337,8 +337,8 @@ def refresh_indeks():
             root.after(
                 0,
                 lambda: (
-                    btn_refresh.config(state=tk.NORMAL, text="Refresh Indeks"),
-                    messagebox.showerror("Gagal Refresh Indeks", str(err)),
+                    btn_refresh.config(state=tk.NORMAL, text="Refresh"),
+                    messagebox.showerror("Gagal Refresh", str(err)),
                 ),
             )
 
@@ -381,7 +381,7 @@ info_label.pack(anchor="w", pady=(3, 0))
 
 btn_refresh = tk.Button(
     header_actions,
-    text="Refresh Indeks",
+    text="Refresh",
     font=("Segoe UI", 10, "bold"),
     bg="#1E293B",
     fg="#E2E8F0",
