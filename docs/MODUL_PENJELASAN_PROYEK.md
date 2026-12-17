@@ -1,259 +1,217 @@
-# Modul Penjelasan Lengkap Proyek NLP — Tugas B
-## Prediksi Kueri untuk Mesin Pencari (Language Model N-gram + TF-IDF)
+# Modul Dokumentasi Teknis & Panduan Belajar Proyek
+## Sistem Prediksi Kueri Berbasis Model Bahasa N-gram Terintegrasi dengan Mesin Pencari Leksikal
 
-**Mata Kuliah:** Pengolahan Bahasa Natural (IT6073) — Prodi Informatika, UKDW  
+**Mata Kuliah:** Pengolahan Bahasa Natural (IT6073) — Prodi Informatika, FTI UKDW  
 **Anggota Kelompok:**
-1. **71230992** — Andriano Kurniawan Ladjeba
-2. **71241159** — Richard Vanuella
-3. **71241160** — Anselmus Chriesto Damar Hoedyono
+1. Andriano Kurniawan Ladjeba (71230992)
+2. Richard Vanuella (71241159)
+3. Anselmus Chriesto Damar Hoedyono (71241160)
 
 ---
 
 ## 1. Gambaran Umum Proyek
 
-Proyek ini adalah aplikasi desktop sederhana berbasis **Python (Tkinter)** yang menggabungkan dua sistem NLP:
-1. **Prediksi Kueri (*Query Prediction / Autocomplete*)**: menebak kata selanjutnya secara *real-time* saat pengguna mengetik **1 atau 2 kata** menggunakan **Language Model N-gram** (Unigram, Bigram, Trigram dengan *Add-k Smoothing*).
-2. **Mesin Pencari Leksikal (*Lexical Search Engine*)**: mencari dan meranking dokumen jurnal `.pdf` / `.txt` yang paling relevan terhadap kueri menggunakan **TF-IDF** dan **Cosine Similarity** (integrasi Tugas Pemrograman II untuk target **bonus +5%**).
+Sistem ini merupakan aplikasi desktop berbasis **Python (Tkinter)** yang dikembangkan untuk memenuhi Tugas Pemrograman Akhir (Tugas B) sekaligus integrasi Mesin Pencari Leksikal Tugas II (**target bonus +5%**). Aplikasi menggabungkan dua subsistem utama yang saling melengkapi:
+1. **<mark>Prediksi Kueri (Query Completion)</mark>**: memprediksi kata selanjutnya secara *real-time* dari 1 atau 2 kata yang diketik pengguna memakai **<mark>Language Model N-gram</mark>** (*Unigram, Bigram, Trigram*) dengan **<mark>Add-k (Lidstone) Smoothing ($k = 0{,}01$)</mark>**.
+2. **<mark>Mesin Pencari Leksikal (Vector Space Model)</mark>**: mencari dan meranking dokumen jurnal ilmiah (`.pdf`/`.txt`) pada folder `corpus/` memakai **<mark>TF-IDF dan Cosine Similarity</mark>**, dilengkapi fitur klik judul untuk membuka berkas PDF asli, grafik batang statistik N-gram, serta **<mark>pengindeksan format CSV secara incremental</mark>** dengan penanganan berkas rusak (*error handling*).
+
+> **Catatan Tambahan — Konsistensi Genre & Topik Korpus:**  
+> Seluruh korpus menggunakan satu genre seragam (artikel jurnal ilmiah berbahasa Indonesia) dalam 3 topik bidang Informatika: **Cloud Computing**, **Artificial Intelligence**, dan **Data Engineering**. Keseragaman genre menjaga pola kalimat tetap konsisten sehingga frekuensi bigram/trigram lebih tinggi dan prediksi kueri lebih akurat.
 
 ---
 
-## 2. Visualisasi Arsitektur Sistem
+## 2. Arsitektur Sistem dan Struktur Berkas
 
-Sistem dibagi menjadi dua tahap utama:
-- **Tahap 1 (Offline / Pengindeksan)**: membaca dokumen korpus, membersihkan teks, menghitung frekuensi unigram/bigram/trigram, lalu menyimpannya ke file indeks JSON.
-- **Tahap 2 (Online / Interaksi Pengguna)**: setiap pengguna mengetik kueri di aplikasi desktop, sistem langsung menghitung prediksi kata berikutnya dan meranking dokumen paling relevan.
+Sistem dipisahkan menjadi **<mark>dua fase utama</mark>**: **Fase Pengindeksan (*Offline / Incremental*)** untuk membangun 3 berkas `.csv`, dan **Fase Interaksi Pengguna (*Online*)** yang melayani prediksi kueri, pencarian dokumen, pembukaan PDF, dan visualisasi grafik pada antarmuka Tkinter.
 
-```mermaid
-flowchart TD
-    subgraph OFFLINE["1. Tahap Pengindeksan (Offline / Saat Refresh Indeks)"]
-        C["Korpus Dokumen (.pdf / .txt)<br/>folder corpus/"]
-        R["Ekstraksi Teks<br/>read_file_text() — pypdf"]
-        P["Praproses Teks<br/>preprocess(): lowercase, hapus tanda baca, tokenisasi"]
-        N["Hitung Unigram, Bigram, Trigram<br/>build_index() — NLTK FreqDist & ngrams"]
-        IDX[("File Indeks N-gram<br/>index/ngram_index.json")]
-        CORP["Korpus Teks Bersih<br/>load_corpus()"]
-
-        C --> R --> P
-        P --> N --> IDX
-        P --> CORP
-    end
-
-    subgraph ONLINE["2. Tahap Interaksi Pengguna (Online — main.py / Tkinter)"]
-        UI["Kotak Input Kueri (Tkinter)<br/>Pengguna mengetik 1–2 kata"]
-        QP["Praproses Kueri<br/>preprocess()"]
-
-        LM["Language Model Prediksi Kata<br/>predict_next_word() — Trigram / Bigram + Add-k"]
-        SE["Mesin Pencari Leksikal<br/>search_documents() — TF-IDF + Cosine Similarity"]
-
-        OUT1["Output 1: Listbox Saran Prediksi<br/>(Top-5 probabilitas tertinggi)"]
-        OUT2["Output 2: Hasil Pencarian Dokumen<br/>(Nama file, skor Cosine, cuplikan isi)"]
-
-        UI --> QP
-        QP --> LM --> OUT1
-        OUT1 -. "Klik saran melengkapi kueri" .-> UI
-        QP --> SE --> OUT2
-    end
-
-    IDX --> LM
-    CORP --> SE
-```
-
----
-
-## 3. Visualisasi Alur Kerja (Sequence Diagram)
-
-Diagram berikut memperlihatkan urutan proses dari saat aplikasi dibuka, pengguna mengetik kueri, memilih saran, hingga hasil pencarian tampil di layar:
-
-```mermaid
-sequenceDiagram
-    actor User as Pengguna
-    participant GUI as main.py (Tkinter)
-    participant LM as ngram_model.py
-    participant SE as search_engine.py
-    participant JSON as index/ngram_index.json
-
-    Note over GUI,JSON: Saat aplikasi pertama kali dijalankan (python main.py)
-    GUI->>LM: load_index()
-    alt File index belum ada
-        LM->>LM: build_index() (baca corpus/*.pdf & *.txt)
-        LM->>JSON: Simpan hasil unigram, bigram, trigram
-    else File index sudah ada
-        JSON-->>LM: Baca data JSON
-    end
-    LM-->>GUI: index_data siap dipakai
-    GUI->>SE: load_corpus()
-    SE-->>GUI: dokumen_korpus siap dicari
-
-    Note over User,SE: Saat pengguna mengetik 1 atau 2 kata kueri
-    User->>GUI: Ketik kueri (misal: "analisis sentimen")
-    GUI->>LM: predict_next_word(kueri, index_data, top_k=5)
-    LM-->>GUI: Top-5 kandidat + probabilitas (Trigram / Bigram)
-    GUI-->>User: Tampilkan saran di Listbox
-
-    Note over User,SE: Saat pengguna klik saran atau tekan Enter / tombol Cari
-    User->>GUI: Klik saran / tekan Enter
-    GUI->>SE: search_documents(kueri, dokumen_korpus, top_k=5)
-    SE-->>GUI: Daftar dokumen terurut berdasarkan skor Cosine
-    GUI-->>User: Tampilkan ranking dokumen & cuplikan teks
-```
-
----
-
-## 4. Visualisasi Hubungan Antar File & Folder
-
-```mermaid
-flowchart LR
-    CORPUS["corpus/<br/>(Kumpulan Jurnal .pdf & .txt)"] --> NM["ngram_model.py<br/>(Praproses, Indeks, & Language Model)"]
-    NM --> IDX["index/ngram_index.json<br/>(Penyimpanan Frekuensi N-gram)"]
-    NM --> SE["search_engine.py<br/>(Mesin Pencari TF-IDF + Cosine)"]
-    NM --> MAIN["main.py<br/>(Main File — Desktop GUI Tkinter)"]
-    SE --> MAIN
-```
-
-### Kegunaan Setiap File & Folder
-
-| File / Folder | Kegunaan Utama |
+| Direktori / Berkas | Deskripsi dan Peran Teknis |
 |---|---|
-| `corpus/` | Tempat menyimpan seluruh dokumen sumber korpus (`.pdf` atau `.txt`). Target akhir kelompok: **45 PDF** (3 topik × 15 dokumen per anggota: *Cloud Computing*, *Artificial Intelligence*, *Data Engineering*). |
-| `index/ngram_index.json` | File JSON hasil komputasi indeks yang dibuat otomatis oleh `build_index()`. Menyimpan jumlah dokumen, ukuran kosakata (`vocab_size`), total `count` unigram/bigram/trigram korpus, serta frekuensi per dokumen. |
-| `ngram_model.py` | **Otak utama Tugas B.** Mengurus pembacaan file PDF/TXT, praproses teks, pembuatan indeks N-gram, dan rumus probabilitas Language Model untuk memprediksi kata berikutnya. |
-| `search_engine.py` | **Modul Mesin Pencari Leksikal (Tugas II).** Membaca korpus, mengubah teks & kueri menjadi vektor TF-IDF, menghitung Cosine Similarity, lalu meranking dokumen paling relevan. |
-| `main.py` | **Main File (Entry Point).** Menampilkan jendela desktop Tkinter yang menghubungkan pengguna dengan `ngram_model.py` dan `search_engine.py`. |
-| `requirements.txt` | Daftar pustaka Python yang diperlukan proyek (`nltk`, `scikit-learn`, `pypdf`). |
-| `ReadMe.txt` | Dokumentasi wajib untuk pengumpulan tugas di eclass (berisi Nama, NIM, struktur berkas, dan cara menjalankan). |
-| `README.md` | Dokumentasi utama untuk tampilan repositori di GitHub. |
+| `corpus/` | Koleksi dokumen sumber berformat `.pdf` dan `.txt` dalam 3 topik Informatika. |
+| `index/ngram_index.csv` | **<mark>Indeks total korpus</mark>** (`tipe,ngram,count`) berisi frekuensi seluruh unigram, bigram, dan trigram. |
+| `index/dokumen_ngram_index.csv` | **<mark>Indeks per artikel</mark>** (`dokumen,tipe,ngram,count`) untuk memeriksa distribusi kata tiap dokumen di Excel. |
+| `index/corpus_cache.csv` | **<mark>Cache teks bersih & cuplikan</mark>** (`nama,isi,bersih`) agar aplikasi cepat saat dibuka dan saat pencarian TF-IDF. |
+| `index/ngram_index.csv.state.json` | Menyimpan *signature* ukuran dan waktu ubah (`mtime_ns`) berkas untuk mendukung *incremental refresh*. |
+| `ngram_model.py` | Modul inti: ekstraksi PDF/TXT, *error handling*, praproses, indeks CSV *single-pass* & *incremental*, dan *Language Model*. |
+| `search_engine.py` | Modul mesin pencari leksikal berbasis `TfidfVectorizer` dan `cosine_similarity` (`scikit-learn`). |
+| `main.py` | Berkas utama (*entry point*) antarmuka desktop Tkinter modern, klik buka PDF, chart N-gram, dan *Refresh Indeks* asinkron. |
 
 ---
 
-## 5. Penjelasan Lengkap Setiap Function
+## 3. Alur Kerja Program dan Penjelasan Kode Langkah demi Langkah
 
-### A. File `ngram_model.py`
+### Langkah 1 — Inisialisasi dan Pemuatan Indeks CSV (`main.py` → `load_index()` & `load_corpus()`)
 
-#### 1. `read_file_text(path)`
-- **Kegunaan:** Membaca isi dokumen teks dari file `.pdf` atau `.txt` dan mengembalikannya sebagai satu string teks.
-- **Input:** `path` (lokasi file di folder `corpus/`).
-- **Cara kerja:**
-  - Jika ekstensi file `.pdf`, menggunakan `PdfReader` dari pustaka `pypdf` untuk mengambil teks dari tiap halaman lalu menggabungkannya dengan baris baru (`\n`).
-  - Jika `.txt`, membuka file biasa dengan encoding `utf-8`.
-- **Output:** `str` berisi seluruh teks mentah dokumen.
+Saat `python main.py` dijalankan, program langsung memuat data dari `index/ngram_index.csv` dan `index/corpus_cache.csv` sebelum menampilkan jendela desktop. Apabila berkas CSV belum ada, `load_index()` otomatis memanggil `build_index()`.
 
-#### 2. `preprocess(text)`
-- **Kegunaan:** Melakukan praproses teks seperlunya sesuai ketentuan Tugas B (tanpa menghapus *stopword* atau *stemming* agar urutan kata alami tetap terjaga untuk N-gram).
-- **Input:** `text` (string mentah dari dokumen atau kueri pengguna).
-- **Cara kerja:**
-  1. `text.lower()` — *case folding* (ubah semua huruf menjadi huruf kecil).
-  2. `text.translate(str.maketrans("", "", string.punctuation))` — menghapus seluruh tanda baca.
-  3. `tokenizer.tokenize(text)` — memecah string menjadi daftar kata (token alfanumerik) menggunakan `RegexpTokenizer` dari NLTK.
-- **Output:** `list[str]` berupa daftar token kata (contoh: `["analisis", "sentimen", "terhadap", "program"]`).
+```python
+def load_index(index_file=INDEX_FILE, doc_index_file=DOC_INDEX_FILE):
+    if not os.path.exists(index_file):
+        return build_index(CORPUS_DIR, index_file, doc_index_file)
+    uni, bi, tri = {}, {}, {}
+    with open(index_file, "r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            tipe, count = row["tipe"], int(row["count"])
+            if tipe == "unigram": uni[row["ngram"]] = count
+            elif tipe == "bigram": bi[row["ngram"]] = count
+            elif tipe == "trigram": tri[row["ngram"]] = count
+```
 
-#### 3. `build_index(corpus_dir=CORPUS_DIR, index_file=INDEX_FILE)`
-- **Kegunaan:** Menghitung frekuensi **unigram, bigram, dan trigram** untuk setiap dokumen sekaligus total keseluruhan korpus, lalu menyimpannya ke `index/ngram_index.json`.
-- **Input:** `corpus_dir` (default `"corpus"`), `index_file` (default `"index/ngram_index.json"`).
-- **Cara kerja:**
-  1. Melakukan iterasi semua file `.pdf` dan `.txt` di folder `corpus/`.
-  2. Membaca teks via `read_file_text()` dan membersihkan via `preprocess()`.
-  3. Membentuk dan menghitung frekuensi:
-     - **Unigram** (1 kata): `FreqDist(tokens)`
-     - **Bigram** (2 kata berurutan): `FreqDist(" ".join(g) for g in ngrams(tokens, 2))`
-     - **Trigram** (3 kata berurutan): `FreqDist(" ".join(g) for g in ngrams(tokens, 3))`
-  4. Menjumlahkan semua frekuensi dokumen ke total korpus (`total_uni`, `total_bi`, `total_tri`).
-  5. Menyimpan seluruh hasilnya ke `index/ngram_index.json`.
-- **Output:** `dict` berisi `jumlah_dokumen`, `vocab_size`, `unigram`, `bigram`, `trigram`, dan `dokumen`.
+- **Poin Inti:** Data CSV dipetakan ke tiga **<mark>struktur data dictionary (`uni`, `bi`, `tri`)</mark>** dengan kunci berupa frasa n-gram dan nilai berupa integer frekuensi. Pemilihan `dict` memberikan **<mark>kompleksitas pencarian konstan $O(1)$</mark>** saat mengambil `count` konteks, jauh lebih cepat daripada pencarian linear pada `list` ($O(n)$).
+- Selain itu, `load_index()` membandingkan daftar nama berkas di `corpus_cache.csv` dengan isi direktori `corpus/` guna menghitung jumlah dokumen valid (`jumlah_dokumen`) serta jumlah dokumen yang gagal dibaca (`jumlah_dokumen_tidak_terbaca`).
 
-#### 4. `load_index(index_file=INDEX_FILE)`
-- **Kegunaan:** Memuat data indeks dari `index/ngram_index.json` agar aplikasi tidak perlu menghitung ulang dari awal setiap kali dibuka.
-- **Cara kerja:** Jika file JSON belum ada, otomatis memanggil `build_index()`. Jika sudah ada, langsung membaca file JSON.
-- **Output:** `dict` struktur indeks N-gram.
-
-#### 5. `predict_next_word(query, index_data, top_k=5, k=0.01)`
-- **Kegunaan:** Menebak kata selanjutnya dari 1 atau 2 kata kueri yang diketik pengguna menggunakan rumus **Language Model (Add-k Smoothing)**.
-- **Input:**
-  - `query`: teks kueri dari pengguna.
-  - `index_data`: data indeks dari `load_index()`.
-  - `top_k`: jumlah maksimal saran yang ditampilkan (default `5`).
-  - `k`: parameter *Add-k / Lidstone smoothing* (default `0.01`, sesuai modul praktikum Minggu 5).
-- **Cara kerja:**
-  1. Membersihkan kueri dengan `preprocess(query)`.
-  2. **Jika kueri ≥ 2 kata**: mengambil 2 kata terakhir `(w1, w2)` lalu mencari semua trigram `(w1, w2, w3)` dan menghitung probabilitasnya:
-     $$P(w_3 \mid w_1, w_2) = \frac{C(w_1, w_2, w_3) + k}{C(w_1, w_2) + k \cdot |V|}$$
-  3. **Jika kueri 1 kata (atau trigram tidak ditemukan)**: mengambil kata terakhir `w1` lalu mencari semua bigram `(w1, w2)` dan menghitung probabilitasnya:
-     $$P(w_2 \mid w_1) = \frac{C(w_1, w_2) + k}{C(w_1) + k \cdot |V|}$$
-  4. Mengurutkan semua kandidat dari probabilitas tertinggi ke terendah (`reverse=True`) lalu mengambil `top_k` teratas.
-- **Output:** `list[tuple]` berisi `(kueri_lengkap, probabilitas, model)` — contoh: `[("analisis sentimen terhadap", 0.1436, "trigram"), ...]`.
+> **Catatan Tambahan — Mengapa Startup Hanya ~10 Detik?**  
+> Tanpa cache CSV, membaca ulang 54 berkas PDF dengan `pypdf` memakan waktu ~90–100 detik setiap kali aplikasi dibuka. Dengan membaca langsung dari CSV, seluruh indeks dan korpus dimuat dalam hitungan detik saja.
 
 ---
 
-### B. File `search_engine.py`
+### Langkah 2 — Ekstraksi PDF/TXT dan *Error Handling* Berkas Rusak (`read_file_text()` & `read_document_text()`)
 
-#### 6. `load_corpus(corpus_dir=CORPUS_DIR)`
-- **Kegunaan:** Membaca seluruh file `.pdf` dan `.txt` di folder `corpus/` untuk disiapkan sebagai bahan pencarian mesin pencari.
-- **Cara kerja:** Untuk tiap file, menyimpan 3 hal dalam dictionary: `"nama"` (nama file), `"isi"` (teks asli untuk cuplikan), dan `"bersih"` (teks hasil `preprocess()` untuk TF-IDF).
-- **Output:** `list[dict]` daftar seluruh dokumen korpus.
+Ketika indeks dibangun atau diperbarui, setiap berkas di `corpus/` diekstrak menjadi teks mentah menggunakan `pypdf.PdfReader` (untuk `.pdf`) atau pembacaan teks standar UTF-8 (untuk `.txt`).
 
-#### 7. `search_documents(query, dokumen, top_k=5)`
-- **Kegunaan:** Mencari dokumen yang paling relevan dengan kueri pengguna menggunakan **Vector Space Model (TF-IDF + Cosine Similarity)**.
-- **Cara kerja:**
-  1. Membersihkan kueri dengan `preprocess(query)`.
-  2. Membangun matriks **TF-IDF** korpus menggunakan `TfidfVectorizer().fit_transform(teks_korpus)` dan mengubah kueri menjadi vektor dengan `vectorizer.transform([query_bersih])`.
-  3. Menghitung kemiripan sudut antar vektor menggunakan `cosine_similarity(tfidf_kueri, tfidf_dokumen)`.
-  4. Menyaring dokumen yang skornya `> 0`, mengambil cuplikan 180 karakter pertama, lalu mengurutkan dari skor tertinggi dan mengambil `top_k` dokumen teratas.
-- **Output:** `list[tuple]` berisi `(nama_file, skor_cosine, cuplikan_teks)`.
+```python
+def read_file_text(path):
+    if path.lower().endswith(".pdf"):
+        reader = PdfReader(path)
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
 
----
+def read_document_text(path):
+    try:
+        return read_file_text(path)
+    except (OSError, PdfReadError, ValueError) as err:
+        if not path.lower().endswith(".pdf"): raise
+        logging.warning("PDF dilewati karena gagal dibaca (%s): %s", path, err)
+        return None
+```
 
-### C. File `main.py` (Antarmuka Desktop Tkinter)
+- **Poin Inti:** `page.extract_text() or ""` mencegah error penggabungan string ketika terdapat halaman PDF kosong atau berisi gambar saja. Sementara `read_document_text()` menerapkan **<mark>exception handling (`PdfReadError`, `OSError`, `ValueError`)</mark>** sehingga jika ada berkas korup (diuji menggunakan `corrupt_test.pdf`), sistem mencatat *warning*, mengembalikan `None`, lalu tetap melanjutkan pengindeksan berkas valid lainnya tanpa *crash*.
 
-#### 8. `update_info()`
-- **Kegunaan:** Memperbarui teks ringkasan statistik di bagian atas jendela aplikasi (`Dokumen | Unigram | Bigram | Trigram`).
-
-#### 9. `update_prediksi(_event=None)`
-- **Kegunaan:** Dipanggil otomatis setiap kali pengguna menekan/melepas tombol keyboard di kotak kueri (`<KeyRelease>`).
-- **Cara kerja:** Mengambil teks dari `entry_kueri`, memanggil `predict_next_word()`, menghapus isi `Listbox` lama, lalu menampilkan Top-5 saran baru beserta nilai probabilitas `P` dan jenis model (`trigram`/`bigram`).
-
-#### 10. `pilih_prediksi(_event=None)`
-- **Kegunaan:** Dipanggil saat pengguna mengklik salah satu saran di `Listbox` (`<<ListboxSelect>>`).
-- **Cara kerja:** Memasukkan frasa saran ke kotak input `entry_kueri`, memperbarui prediksi kata berikutnya, dan otomatis memanggil `cari_dokumen()`.
-
-#### 11. `cari_dokumen(_event=None)`
-- **Kegunaan:** Dipanggil saat pengguna menekan tombol **Cari** atau tombol **Enter** (`<Return>`).
-- **Cara kerja:** Memanggil `search_documents()`, lalu mencetak daftar dokumen terurut (nama file, skor Cosine Similarity, dan cuplikan isi) ke kotak `ScrolledText` di bagian bawah.
-
-#### 12. `refresh_indeks()`
-- **Kegunaan:** Dipanggil saat pengguna mengklik tombol **Refresh Indeks**.
-- **Cara kerja:** Menjalankan ulang `build_index()` dan `load_corpus()` agar dokumen PDF/TXT baru yang ditambahkan ke folder `corpus/` langsung terindeks tanpa perlu menutup aplikasi, lalu menampilkan pop-up konfirmasi.
+> **Catatan Tambahan — Log Peringatan `pypdf`:**  
+> Baris `logging.getLogger("pypdf").setLevel(logging.ERROR)` sengaja dipasang di awal `ngram_model.py` agar pesan peringatan teknis internal dari struktur PDF tidak membanjiri terminal saat proses indeks berjalan.
 
 ---
 
-## 6. Contoh Perhitungan Nyata Language Model
+### Langkah 3 — Praproses Teks (`preprocess()`)
 
-Misalkan dari korpus terdapat:
-- Jumlah kosakata unik $|V| = 3.566$
-- Frekuensi bigram `C("analisis sentimen") = 20`
-- Frekuensi trigram `C("analisis sentimen terhadap") = 8`
-- Parameter smoothing $k = 0.01$
+Teks hasil ekstraksi dokumen maupun kueri masukan pengguna diproses melalui fungsi `preprocess()` yang sama agar token korpus dan token kueri selalu konsisten.
 
-Maka probabilitas kata `"terhadap"` muncul setelah `"analisis sentimen"` adalah:
+```python
+tokenizer = RegexpTokenizer(r"\b[a-z0-9]+\b")
 
-$$P(\text{terhadap} \mid \text{analisis sentimen}) = \frac{8 + 0.01}{20 + (0.01 \times 3566)} = \frac{8.01}{55.66} \approx 0.1439$$
+def preprocess(text):
+    text = text.lower()
+    text = text.translate(str.maketrans("", "", string.punctuation))
+    return tokenizer.tokenize(text)
+```
 
-Semakin sering suatu pasangan kata muncul di korpus, semakin besar nilai probabilitas $P$-nya, sehingga naik ke urutan teratas di daftar saran!
+- **Poin Inti:** Pipeline terdiri atas 3 tahap baku: **<mark>Case Folding (`lower()`)</mark>** agar `"Cloud"` dan `"cloud"` dianggap sama, **<mark>Penghapusan Tanda Baca (`str.translate()`)</mark>**, serta **<mark>Tokenisasi NLTK (`RegexpTokenizer`)</mark>** yang hanya mempertahankan kata alfanumerik (`a-z`, `0-9`).
+
+> **Catatan Tambahan — Alasan Tanpa Stopword Removal & Stemming:**  
+> Pada *Language Model* N-gram, kata penghubung seperti *"dalam"*, *"pada"*, atau *"terhadap"* sangat penting untuk membentuk saran kueri yang alami (misalnya `"cloud computing dalam"`). Jika *stopword* dihapus atau dilakukan *stemming*, frasa prediksi akan terputus dan terasa tidak natural.
 
 ---
 
-## 7. Panduan Singkat Demo & Persiapan Tanya Jawab Dosen
+### Langkah 4 — Pengindeksan CSV *Single-Pass* & *Incremental Refresh* (`build_index()`, `index_is_current()`, `refresh_index()`)
 
-### Cara Demo Saat Presentasi
-1. Jalankan `python main.py` dari terminal.
-2. Tunjukkan info statistik korpus di bagian atas (*jumlah dokumen, unigram, bigram, trigram*).
-3. Ketik 1 kata (misalnya `cloud` atau `logistic`) → tunjukkan saran **Bigram** muncul otomatis beserta probabilitasnya.
-4. Lanjutkan jadi 2 kata (misalnya `cloud computing` atau `analisis sentimen`) → tunjukkan saran berubah memakai **Trigram**.
-5. Klik salah satu saran → tunjukkan hasil **Mesin Pencari Leksikal (TF-IDF + Cosine Similarity)** langsung tampil di bawah.
-6. Jelaskan tombol **Refresh Indeks** untuk memperbarui `index/ngram_index.json` saat dokumen baru dimasukkan.
+Pada `build_index()`, setiap berkas PDF hanya diekstrak **<mark>satu kali (*single-pass*)</mark>**. Daftar token yang dihasilkan langsung dipakai untuk membentuk **unigram** (`FreqDist(tokens)`), **bigram** (`ngrams(tokens, 2)`), dan **trigram** (`ngrams(tokens, 3)`) per dokumen maupun total korpus, sekaligus menyusun baris `corpus_cache.csv`.
 
-### Contoh Pertanyaan yang Sering Ditanyakan Dosen
-- **Kenapa praproses untuk Prediksi Kueri tidak menghapus stopword atau melakukan stemming?**  
-  Karena Language Model N-gram membutuhkan urutan kata alami dalam bahasa Indonesia (misalnya `"analisis sentimen terhadap"` atau `"pemanfaatan komputasi awan pada"`). Jika stopword dihapus atau di-stemming, frasa saran kueri jadi tidak natural.
-- **Kenapa memakai Add-k Smoothing ($k = 0.01$) dan bukan MLE biasa?**  
-  Sesuai materi Minggu 5 (*NLP26_week05_LM* & *practiceSession_week05*), korpus bersifat terbatas sehingga banyak kombinasi n-gram yang frekuensinya 0 (*zero probability*). *Add-k smoothing* dengan $k = 0.01$ mencegah probabilitas bernilai 0 tanpa terlalu mendistorsi distribusi probabilitas asli seperti *Laplace* ($k = 1$).
-- **Apa yang terjadi jika 2 kata yang diketik tidak ada di Trigram?**  
-  Sistem otomatis melakukan *fallback* ke model **Bigram** menggunakan kata terakhir dari kueri agar tetap bisa memberikan saran prediksi.
+```python
+def _source_signatures(corpus_dir):
+    return {
+        nama_file: {
+            "size": os.stat(os.path.join(corpus_dir, nama_file)).st_size,
+            "mtime_ns": os.stat(os.path.join(corpus_dir, nama_file)).st_mtime_ns,
+        }
+        for nama_file in sorted(os.listdir(corpus_dir))
+        if nama_file.lower().endswith((".txt", ".pdf"))
+    }
+```
+
+- **Poin Inti:** Sistem menyimpan **<mark>tanda tangan berkas (*signature*)</mark>** berupa ukuran (`st_size`) dan waktu modifikasi (`st_mtime_ns`) ke berkas state `.state.json`. Saat tombol **Refresh Indeks** ditekan:
+  - Jika `index_is_current()` bernilai `True` (tidak ada file berubah), proses langsung selesai dalam **<mark>kurang dari 1 detik</mark>**.
+  - Jika hanya 1–2 file ditambah/diubah/dihapus, `refresh_index()` melakukan **<mark>incremental indexing</mark>**—hanya mengekstrak file yang berubah saja lalu memperbarui 3 file CSV.
+
+> **Catatan Tambahan — Penulisan Atomik (`os.replace`):**  
+> Penyimpanan berkas state dan CSV menggunakan file sementara (`.tmp`) lalu diganti dengan `os.replace()`. Cara ini mencegah berkas indeks rusak setengah tertulis apabila program tiba-tiba ditutup di tengah proses.
+
+---
+
+### Langkah 5 — Prediksi Kata Berikutnya dengan Language Model (`predict_next_word()`)
+
+Setiap kali pengguna menekan/melepas tombol papan ketik (`<KeyRelease>`), `main.py` memanggil `predict_next_word()`.
+
+```python
+if len(tokens) >= 2:
+    konteks = f"{tokens[-2]} {tokens[-1]}"
+    count_konteks = bi.get(konteks, 0)
+    if count_konteks > 0:
+        for phrase, count in tri.items():
+            if phrase.startswith(konteks + " "):
+                next_word = phrase.split(" ")[-1]
+                prob = (count + k) / (count_konteks + k * vocab_size)
+                kandidat.append((f"{base_query} {next_word}", prob, "trigram"))
+if not kandidat:  # Fallback ke Bigram P(w2 | w1)
+    konteks = tokens[-1]
+    count_konteks = uni.get(konteks, 0)
+    ...
+kandidat.sort(key=lambda x: x[1], reverse=True)
+return kandidat[:top_k]
+```
+
+- **Poin Inti:** Menggunakan **<mark>strategi berjenjang Trigram → Bigram Fallback</mark>**. Jika kueri $\ge 2$ kata, sistem mengambil 2 kata terakhir $(w_1, w_2)$ untuk mencari lanjutan $w_3$ pada kamus Trigram. Jika kueri 1 kata atau tidak ditemukan pada Trigram, sistem otomatis mundur (*fallback*) ke Bigram memakai kata terakhir $w_1$.
+- **Rumus <mark>Add-k (Lidstone) Smoothing ($k = 0{,}01$)</mark>:**
+  $$P_{\text{add-}k}(w_2 \mid w_1) = \frac{C(w_1, w_2) + k}{C(w_1) + k \cdot |V|}, \qquad P_{\text{add-}k}(w_3 \mid w_1, w_2) = \frac{C(w_1, w_2, w_3) + k}{C(w_1, w_2) + k \cdot |V|}$$
+- **Contoh Perhitungan ($|V| = 17.398$, $k = 0{,}01$):**  
+  Jika $C(\text{"cloud computing"}) = 612$ dan $C(\text{"cloud computing dalam"}) = 54$, maka:
+  $$P(\text{dalam} \mid \text{cloud computing}) = \frac{54 + 0{,}01}{612 + (0{,}01 \times 17398)} = \frac{54{,}01}{785{,}98} \approx 0{,}0687$$
+
+> **Catatan Tambahan — Mengapa Memilih $k = 0{,}01$?**  
+> Estimasi MLE ($k = 0$) rentan menghasilkan *zero probability*, sedangkan *Laplace Smoothing* ($k = 1$) menambahkan beban $1 \times |V| = 17.398$ di penyebut sehingga terlalu mengecilkan probabilitas frasa yang sebenarnya sering muncul. Nilai $k = 0{,}01$ (mengacu modul praktikum Minggu 5) menjaga keseimbangan terbaik.
+
+---
+
+### Langkah 6 — Mesin Pencari Leksikal TF-IDF & Cosine Similarity (`search_documents()`)
+
+Saat pengguna mengklik saran di `Listbox` atau menekan **Enter / Cari Dokumen**, `search_documents()` pada `search_engine.py` menghitung relevansi seluruh dokumen terhadap kueri.
+
+```python
+def search_documents(query, dokumen, top_k=5):
+    query_bersih = " ".join(preprocess(query))
+    vectorizer = TfidfVectorizer()
+    tfidf_dokumen = vectorizer.fit_transform([d["bersih"] for d in dokumen])
+    tfidf_kueri = vectorizer.transform([query_bersih])
+    skor_list = cosine_similarity(tfidf_kueri, tfidf_dokumen)[0]
+    hasil = [(doc["nama"], float(skor), doc["isi"].replace("\n", " ")[:180])
+             for doc, skor in zip(dokumen, skor_list) if skor > 0]
+    hasil.sort(key=lambda x: x[1], reverse=True)
+    return hasil[:top_k]
+```
+
+- **Poin Inti:** `TfidfVectorizer` memberi **<mark>bobot tinggi pada kata spesifik</mark>** (jarang muncul di banyak dokumen tetapi sering muncul di dokumen tertentu) dan bobot rendah pada kata umum. Selanjutnya **<mark>Cosine Similarity</mark>** mengukur kesamaan sudut vektor kueri $\vec{q}$ dan dokumen $\vec{d}$ pada rentang $[0, 1]$:
+  $$\text{IDF}(t) = \ln\!\left(\frac{1 + N}{1 + \text{df}(t)}\right) + 1, \qquad \text{Cosine}(\vec{q}, \vec{d}) = \frac{\vec{q} \cdot \vec{d}}{\|\vec{q}\| \, \|\vec{d}\|}$$
+
+> **Catatan Tambahan — Normalisasi Panjang Dokumen:**  
+> Karena `Cosine Similarity` membagi hasil perkalian titik dengan panjang vektor ($\|\vec{q}\| \cdot \|\vec{d}\|$), jurnal PDF yang panjang (15 halaman) tidak otomatis menang atas jurnal yang pendek (5 halaman) hanya karena jumlah katanya lebih banyak.
+
+---
+
+### Langkah 7 — Antarmuka Desktop Tkinter Modern, Buka PDF, Chart N-gram & *Background Thread* (`main.py`)
+
+Modul `main.py` mengikat seluruh mesin NLP ke antarmuka desktop yang modern dan responsif:
+1. **<mark>Pembukaan PDF Langsung (`buka_dokumen` & `klik_hasil_dokumen`)</mark>**: setiap judul hasil pencarian diberi tag unik di `dokumen_link_map`. Saat diklik, `buka_dokumen()` memvalidasi nama berkas (mencegah *path traversal* melalui pemeriksaan `os.path.basename(nama_file) != nama_file`) lalu membukanya via `os.startfile(path)`.
+2. **<mark>Grafik Statistik N-gram (`tampilkan_chart`)</mark>**: membuka jendela `tk.Toplevel` berisi `tk.Canvas` yang menggambar diagram batang perbandingan jumlah **Unigram**, **Bigram**, dan **Trigram** unik secara dinamis.
+3. **<mark>Refresh Indeks Asinkron (`refresh_indeks`)</mark>**: mengeksekusi `refresh_index()` di `threading.Thread(..., daemon=True)` dan memperbarui teks tombol melalui `root.after(0, ...)` agar UI Tkinter tidak pernah *Not Responding*/*freeze*.
+
+> **Catatan Tambahan — Keamanan Thread di Tkinter:**  
+> Widget Tkinter tidak *thread-safe* (tidak boleh diubah langsung dari *background thread*). Penggunaan `root.after(0, ...)` memastikan seluruh pembaruan teks tombol dan pop-up dijalankan kembali di *main UI thread* secara aman.
+
+---
+
+## 4. Ringkasan Pertanyaan Evaluasi Teknis (Fokus Bagian Indeksing)
+
+1. **Mengapa indeks disimpan dalam format `.csv`?** Format tabular memudahkan pemeriksaan manual frekuensi n-gram per artikel (`dokumen_ngram_index.csv`) dan total korpus (`ngram_index.csv`) menggunakan Microsoft Excel.
+2. **Mengapa praproses indeksing tidak menghapus *stopword* dan *stemming*?** *Language Model* membutuhkan urutan kata alami bahasa Indonesia agar frasa saran kueri tetap bermakna secara sintaksis.
+3. **Bagaimana penanganan berkas PDF yang rusak?** `read_document_text()` menangkap `PdfReadError` dan mengembalikan `None`, sehingga berkas rusak (`corrupt_test.pdf`) dilewati aman tanpa menghentikan proses indeks.
+4. **Mengapa *Refresh Indeks* cepat saat korpus tidak berubah?** Berkat pengecekan *signature* (`index_is_current()`) dan *incremental refresh* (`refresh_index()`), hanya berkas yang ditambah, diubah, atau dihapus yang diproses ulang.
+5. **Mengapa memilih *Add-k Smoothing* ($k = 0{,}01$)?** Mengatasi *zero probability* pada korpus terbatas tanpa menggeser bobot probabilitas secara berlebihan seperti *Laplace* ($k = 1$).

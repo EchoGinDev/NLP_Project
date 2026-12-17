@@ -27,10 +27,18 @@ ANGGOTA KELOMPOK:
 1. Pasang dependensi:
        pip install -r requirements.txt
 
-2. Masukkan dokumen korpus (.txt) ke folder `corpus/`.
+2. Masukkan dokumen korpus (.pdf / .txt) ke folder `corpus/`.
 
 3. Jalankan program utama:
        python main.py
 
    (Klik tombol "Refresh Indeks" di dalam aplikasi setiap kali
     menambah atau mengubah dokumen di folder `corpus/`.)
+
+--------------------------------------------------------------------
+3. CATATAN KORPUS (BATAS UNGGAH ECLASS 2 MB)
+--------------------------------------------------------------------
+Karena keterbatasan ukuran unggah eclass (maks. 2 MB), folder `corpus/`
+pada arsip .zip ini dikosongkan. Seluruh koleksi dokumen korpus PDF
+(54 jurnal) dan kode lengkap tersedia di repositori GitHub kami:
+    https://github.com/EchoGinDev/NLP_Project
